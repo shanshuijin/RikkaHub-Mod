@@ -3,12 +3,18 @@ package me.rerere.rikkahub.ui.pages.stats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import me.rerere.ai.provider.ProviderSetting
 import me.rerere.rikkahub.data.ai.UsageSource
+import me.rerere.rikkahub.data.ai.quota.NewApiBillingService
+import me.rerere.rikkahub.data.repository.QuotaHistoryStore
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.db.dao.ConversationDAO
@@ -79,11 +85,30 @@ data class UsageStats(
     val sources: List<SourceUsage>,
 )
 
+/** 单个中转站的 New API 额度概览 */
+data class QuotaItem(
+    val providerId: Uuid,
+    val name: String,
+    val balance: Double? = null,
+    val used: Double? = null,
+    val todaySpent: Double? = null,
+    val weekSpent: Double? = null,
+    val monthSpent: Double? = null,
+    val error: String? = null,
+)
+
+data class QuotaOverviewState(
+    val loading: Boolean = false,
+    val items: List<QuotaItem> = emptyList(),
+)
+
 class StatsVM(
     private val conversationDAO: ConversationDAO,
     private val messageNodeDAO: MessageNodeDAO,
     private val usageRecordDAO: UsageRecordDAO,
     private val settingsStore: SettingsStore,
+    private val billingService: NewApiBillingService,
+    private val quotaHistoryStore: QuotaHistoryStore,
 ) : ViewModel() {
 
     private val _stats = MutableStateFlow(AppStats())
@@ -96,11 +121,21 @@ class StatsVM(
     private val _range = MutableStateFlow(UsageRange.MONTH)
     val range = _range.asStateFlow()
 
+    private val _quota = MutableStateFlow(QuotaOverviewState())
+    val quota = _quota.asStateFlow()
+
     private var usageJob: Job? = null
+    private var quotaJob: Job? = null
 
     init {
         viewModelScope.launch { loadStats() }
         loadUsage(_range.value)
+        refreshQuota()
+    }
+
+    fun refreshQuota() {
+        quotaJob?.cancel()
+        quotaJob = viewModelScope.launch { loadQuota() }
     }
 
     fun setRange(range: UsageRange) {
@@ -206,6 +241,76 @@ class StatsVM(
                 sources = usageRecordDAO.getTotalsBySource(since),
             )
         }
+    }
+
+    private suspend fun loadQuota() {
+        val settings = settingsStore.awaitLoaded()
+        val providers = settings.providers
+            .filterIsInstance<ProviderSetting.ApiKey>()
+            .filter { it.enabled && it.apiKey.isNotBlank() && it.baseUrl.isNotBlank() }
+        if (providers.isEmpty()) {
+            _quota.value = QuotaOverviewState()
+            return
+        }
+
+        _quota.value = _quota.value.copy(loading = true)
+        val history = quotaHistoryStore.load()
+        val today = LocalDate.now()
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val monthStart = today.withDayOfMonth(1)
+        val items = coroutineScope {
+            providers.map { provider ->
+                async {
+                    runCatching { billingService.fetch(provider) }.fold(
+                        onSuccess = { billing ->
+                            val providerHistory = history[provider.id.toString()].orEmpty()
+                            QuotaItem(
+                                providerId = provider.id,
+                                name = provider.name.ifBlank { provider.baseUrl },
+                                balance = billing.balance,
+                                used = billing.used,
+                                todaySpent = spendSince(providerHistory, billing.used, today),
+                                weekSpent = spendSince(providerHistory, billing.used, weekStart),
+                                monthSpent = spendSince(providerHistory, billing.used, monthStart),
+                            )
+                        },
+                        onFailure = { error ->
+                            QuotaItem(
+                                providerId = provider.id,
+                                name = provider.name.ifBlank { provider.baseUrl },
+                                error = error.message ?: "查询失败",
+                            )
+                        },
+                    )
+                }
+            }.awaitAll()
+        }
+
+        val updated = history.mapValues { (_, days) -> days.toMutableMap() }.toMutableMap()
+        items.forEach { item ->
+            item.used?.let { used ->
+                updated.getOrPut(item.providerId.toString()) { mutableMapOf() }[today.toString()] = used
+            }
+        }
+        quotaHistoryStore.save(updated)
+        _quota.value = QuotaOverviewState(
+            loading = false,
+            items = items.sortedBy { it.name.lowercase() },
+        )
+    }
+
+    /** 当前累计值减去 [start] 之前最后一次快照，就是这段时间的消耗 */
+    private fun spendSince(history: Map<String, Double>, current: Double, start: LocalDate): Double? {
+        val baseline = history.entries
+            .mapNotNull { (day, used) ->
+                runCatching { LocalDate.parse(day) }.getOrNull()
+                    ?.takeIf { it.isBefore(start) }
+                    ?.let { it to used }
+            }
+            .maxByOrNull { it.first }
+            ?.second
+            ?: return null
+        return (current - baseline).takeIf { it >= 0 }
     }
 
     // 没有用量的日子补 0，柱子才能按日期均匀排开

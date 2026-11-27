@@ -1625,6 +1625,14 @@
   <string name="chat_message_usage_total_output">Total output</string>
   <string name="chat_message_usage_speed">Speed</string>
   <string name="chat_message_usage_duration">Duration</string>
+  <string name="stats_page_quota_title">Relay quotas</string>
+  <string name="stats_page_quota_desc">New API · balance / today / week / month</string>
+  <string name="stats_page_quota_balance">Balance %1$s</string>
+  <string name="stats_page_quota_today">Today %1$s</string>
+  <string name="stats_page_quota_week_month">Week %1$s · Month %2$s</string>
+  <string name="stats_page_quota_used">Total used %1$s</string>
+  <string name="stats_page_quota_refresh">Refresh</string>
+  <string name="stats_page_quota_empty">No configured relay provider</string>
   <string name="stats_page_usage_title">Token usage</string>
   <string name="stats_page_range_today">Today</string>
   <string name="stats_page_range_7d">7 days</string>
