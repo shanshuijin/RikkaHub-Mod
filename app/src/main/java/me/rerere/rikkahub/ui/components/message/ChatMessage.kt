@@ -109,6 +109,7 @@ fun ChatMessage(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     model: Model? = null,
+    providerName: String? = null,
     assistant: Assistant? = null,
     lastMessage: Boolean = false,
     onFork: () -> Unit,
@@ -172,6 +173,7 @@ fun ChatMessage(
                 ChatMessageAssistantAvatar(
                     message = message,
                     model = model,
+                    providerName = providerName,
                     assistant = assistant,
                     loading = loading,
                     modifier = Modifier.weight(1f)

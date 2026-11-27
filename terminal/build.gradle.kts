@@ -2,13 +2,17 @@ plugins {
     id("rikkahub.android.library")
 }
 
+val skipNative = providers.gradleProperty("skipNative").isPresent
+
 android {
     namespace = "me.rerere.terminal"
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+    if (!skipNative) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
         }
     }
 

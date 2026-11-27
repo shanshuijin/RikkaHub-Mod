@@ -51,7 +51,9 @@ class UsageRecorder(
         UsageRecordingProvider(provider, tag)
 
     private fun record(tag: UsageTag, providerSetting: ProviderSetting, params: TextGenerationParams, usage: TokenUsage) {
-        if (usage.promptTokens <= 0 && usage.completionTokens <= 0) return
+        // CHAT 即使上游不返回 usage 也落一行 0 token 的流水，今日条数才不会漏掉这个中转站；
+        // 其它来源（标题、翻译等）没有 usage 就没有记录价值
+        if (usage.promptTokens <= 0 && usage.completionTokens <= 0 && tag.source != UsageSource.CHAT) return
         val record = UsageRecordEntity(
             createdAt = System.currentTimeMillis(),
             source = tag.source.name,
@@ -80,7 +82,7 @@ class UsageRecorder(
             messages: List<UIMessage>,
             params: TextGenerationParams,
         ): TextGenerationResult = delegate.generateText(providerSetting, messages, params).also { result ->
-            result.usage?.let { record(tag, providerSetting, params, it) }
+            record(tag, providerSetting, params, result.usage ?: TokenUsage())
         }
 
         override suspend fun streamText(
@@ -92,13 +94,19 @@ class UsageRecorder(
             return flow {
                 // 同一次请求里的 usage 是逐步更新的快照，按 merge 合并；中途取消或出错时已经产生的用量也要记下
                 var usage: TokenUsage? = null
+                var emitted = false
                 try {
                     upstream.collect { chunk ->
                         if (chunk is StreamChunk.Usage) usage = usage.merge(chunk.usage)
+                        emitted = true
                         emit(chunk)
                     }
                 } finally {
-                    usage?.let { record(tag, providerSetting, params, it) }
+                    // 有 usage 记实际值；没有 usage 但确实产出过内容的 CHAT 请求记 0 token 占位，
+                    // 只用于计数，不参与 token 汇总；失败且没有任何输出的请求不记
+                    if (usage != null || emitted) {
+                        record(tag, providerSetting, params, usage ?: TokenUsage())
+                    }
                 }
             }
         }

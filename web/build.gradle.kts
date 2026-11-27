@@ -41,8 +41,12 @@ android {
     }
 }
 
-tasks.named("preBuild") {
-    dependsOn(buildWebUi)
+// 本地构建可用 -PskipWebUi=true 跳过 pnpm（沙箱里 Node 子进程无法开管道）；
+// 默认仍按上游逻辑构建 web-ui
+if (!providers.gradleProperty("skipWebUi").isPresent) {
+    tasks.named("preBuild") {
+        dependsOn(buildWebUi)
+    }
 }
 
 dependencies {

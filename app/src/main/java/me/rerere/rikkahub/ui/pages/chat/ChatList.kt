@@ -304,6 +304,17 @@ private fun ChatListNormal(
             .flatMap { it.models }
             .associateBy { it.id }
     }
+    // 消息里的模型快照只有中转站返回的模型名；这里预计算“模型 -> 提供商自定义名”，
+    // 每条消息渲染时不再扫提供商列表
+    val providerNameByModelId = remember(settings.providers) {
+        buildMap {
+            settings.providers.forEach { provider ->
+                provider.models.forEach { model ->
+                    put(model.id, (model.providerOverwrite ?: provider).name)
+                }
+            }
+        }
+    }
     val lastMessageIndex = conversation.messageNodes.lastIndex
 
     Box(
@@ -376,6 +387,7 @@ private fun ChatListNormal(
                             node = node,
                             model = node.currentMessage.modelId?.let(modelById::get)
                                 ?: node.currentMessage.snapshotModel(),
+                            providerName = node.currentMessage.modelId?.let(providerNameByModelId::get),
                             assistant = assistant,
                             loading = loading && !compressing && index == lastMessageIndex,
                             onRegenerate = {

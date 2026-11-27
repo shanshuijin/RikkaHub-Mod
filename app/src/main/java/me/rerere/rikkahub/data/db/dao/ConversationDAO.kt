@@ -50,6 +50,14 @@ interface ConversationDAO {
     )
     suspend fun getRecentConversationsOfAssistant(assistantId: String, limit: Int): List<ConversationEntity>
 
+    /** 切换助手时打开最近一条真正有消息的会话，空会话不算 */
+    @Query(
+        "SELECT * FROM conversationentity c WHERE c.assistant_id = :assistantId " +
+            "AND EXISTS (SELECT 1 FROM message_node m WHERE m.conversation_id = c.id) " +
+            "ORDER BY c.update_at DESC LIMIT 1"
+    )
+    suspend fun getLatestConversationOfAssistant(assistantId: String): ConversationEntity?
+
     @Query(
         "SELECT * FROM conversationentity WHERE title LIKE '%' || :searchText || '%' ORDER BY is_pinned DESC, update_at DESC"
     )

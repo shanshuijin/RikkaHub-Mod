@@ -144,14 +144,26 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                         item {
                             UsageTotalsGrid(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
                         }
-                        item {
-                            UsageTrendCard(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
+                        // 今天只有一根柱子，画出来反而空；今日数据由汇总和排行呈现
+                        if (usage.range != UsageRange.TODAY) {
+                            item {
+                                UsageTrendCard(usage = usage, modifier = Modifier.padding(horizontal = 8.dp))
+                            }
                         }
                         item {
                             RankingCard(
                                 title = stringResource(R.string.stats_page_by_model),
                                 items = usage.models.map { model ->
                                     (model.name ?: stringResource(R.string.stats_page_unknown_model)) to model.totalTokens
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                        item {
+                            RankingCard(
+                                title = stringResource(R.string.stats_page_by_provider),
+                                items = usage.providers.map { provider ->
+                                    (provider.name ?: stringResource(R.string.stats_page_unknown_provider)) to provider.totalTokens
                                 },
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             )
@@ -364,12 +376,23 @@ private fun StatsGrid(stats: AppStats, modifier: Modifier = Modifier) {
                 value = formatCount(stats.totalMessages.toLong()),
             )
         }
-        StatCard(
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
-            icon = HugeIcons.Rocket01,
-            label = stringResource(R.string.stats_page_launch_count),
-            value = formatCount(stats.launchCount.toLong()),
-        )
+        ) {
+            StatCard(
+                modifier = Modifier.weight(1f),
+                icon = HugeIcons.Message01,
+                label = stringResource(R.string.stats_page_today_requests),
+                value = formatCount(stats.todayRequests.toLong()),
+            )
+            StatCard(
+                modifier = Modifier.weight(1f),
+                icon = HugeIcons.Rocket01,
+                label = stringResource(R.string.stats_page_launch_count),
+                value = formatCount(stats.launchCount.toLong()),
+            )
+        }
     }
 }
 
@@ -392,9 +415,9 @@ private fun UsageHeader(range: UsageRange, onRangeChange: (UsageRange) -> Unit, 
             ConnectedChoiceLabel(
                 text = stringResource(
                     when (option) {
+                        UsageRange.TODAY -> R.string.stats_page_range_today
                         UsageRange.WEEK -> R.string.stats_page_range_7d
                         UsageRange.MONTH -> R.string.stats_page_range_30d
-                        UsageRange.QUARTER -> R.string.stats_page_range_90d
                         UsageRange.ALL -> R.string.stats_page_range_all
                     }
                 ),
@@ -473,6 +496,11 @@ private fun UsageTotalsGrid(usage: UsageStats, modifier: Modifier = Modifier) {
 private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
     var selectedIndex by rememberSaveable(usage.range) { mutableStateOf<Int?>(null) }
     val selected = selectedIndex?.let { usage.points.getOrNull(it) }
+    val dayModels = if (!usage.byMonth) {
+        selected?.let { usage.dailyModels[it.date] }.orEmpty().filter { it.totalTokens > 0 }
+    } else {
+        emptyList()
+    }
     val dateFormatter = remember(usage.byMonth) {
         if (usage.byMonth) {
             DateTimeFormatter.ofPattern("yyyy-MM")
@@ -505,6 +533,25 @@ private fun UsageTrendCard(usage: UsageStats, modifier: Modifier = Modifier) {
                 selectedIndex = selectedIndex,
                 onSelect = { index -> selectedIndex = index.takeIf { it != selectedIndex } },
             )
+            if (dayModels.isNotEmpty()) {
+                Text(
+                    text = stringResource(
+                        R.string.stats_page_models_on_date,
+                        selected?.date?.format(dateFormatter).orEmpty(),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                val total = dayModels.sumOf { it.totalTokens }
+                val max = dayModels.maxOf { it.totalTokens }
+                dayModels.take(RANKING_LIMIT).forEach { model ->
+                    RankingRow(
+                        label = model.name ?: stringResource(R.string.stats_page_unknown_model),
+                        tokens = model.totalTokens,
+                        fraction = model.totalTokens.toFloat() / max,
+                        share = model.totalTokens.toFloat() / total,
+                    )
+                }
+            }
         }
     }
 }

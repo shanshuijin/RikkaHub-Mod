@@ -12,7 +12,9 @@ import me.rerere.rikkahub.data.ai.UsageSource
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.findModelById
 import me.rerere.rikkahub.data.db.dao.ConversationDAO
+import me.rerere.rikkahub.data.db.dao.DailyModelUsage
 import me.rerere.rikkahub.data.db.dao.MessageNodeDAO
+import me.rerere.rikkahub.data.db.dao.ProviderUsage
 import me.rerere.rikkahub.data.db.dao.SourceUsage
 import me.rerere.rikkahub.data.db.dao.UsageBucket
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
@@ -30,14 +32,15 @@ data class AppStats(
     val totalMessages: Int = 0,
     // 热力图：每天的对话请求次数
     val requestsPerDay: Map<LocalDate, Int> = emptyMap(),
+    val todayRequests: Int = 0,
     val launchCount: Int = 0,
 )
 
 /** 用量统计的时间范围；[days] 为空表示全部，按月分桶 */
 enum class UsageRange(val days: Int?) {
+    TODAY(1),
     WEEK(7),
     MONTH(30),
-    QUARTER(90),
     ALL(null),
 }
 
@@ -57,12 +60,22 @@ data class ModelUsageItem(
     val totalTokens: Long,
 )
 
+data class ProviderUsageItem(
+    // 提供商已被删除或旧记录没有 provider_id 时为空
+    val name: String?,
+    val totalTokens: Long,
+    val requests: Int,
+)
+
 data class UsageStats(
     val range: UsageRange,
     val totals: UsageTotals,
     val points: List<UsagePoint>,
     val byMonth: Boolean,
     val models: List<ModelUsageItem>,
+    // 只用于日范围：选中某天时展示当天的模型拆分
+    val dailyModels: Map<LocalDate, List<ModelUsageItem>> = emptyMap(),
+    val providers: List<ProviderUsageItem> = emptyList(),
     val sources: List<SourceUsage>,
 )
 
@@ -124,6 +137,7 @@ class StatsVM(
             totalConversations = totalConversations,
             totalMessages = totalMessages,
             requestsPerDay = requestsPerDay,
+            todayRequests = requestsPerDay[today] ?: 0,
             launchCount = launchCount,
         )
     }
@@ -141,13 +155,44 @@ class StatsVM(
             val buckets = usageRecordDAO.getTotalsByBucket(if (byMonth) "%Y-%m" else "%Y-%m-%d", since)
             val points = if (byMonth) monthlyPoints(buckets, today) else dailyPoints(buckets, startDate!!, today)
             val settings = settingsStore.awaitLoaded()
-            val models = usageRecordDAO.getTotalsByModel(since).map { usage ->
-                val model = usage.modelId
+
+            fun modelItem(modelId: String?, modelName: String?, tokens: Long): ModelUsageItem {
+                val model = modelId
                     ?.let { runCatching { Uuid.parse(it) }.getOrNull() }
                     ?.let { settings.findModelById(it) }
-                ModelUsageItem(
-                    name = model?.displayName?.ifBlank { null } ?: model?.modelId ?: usage.modelName,
+                return ModelUsageItem(
+                    name = model?.displayName?.ifBlank { null } ?: model?.modelId ?: modelName,
+                    totalTokens = tokens,
+                )
+            }
+
+            val models = usageRecordDAO.getTotalsByModel(since).map { usage ->
+                modelItem(usage.modelId, usage.modelName, usage.promptTokens + usage.completionTokens)
+            }
+            // 日范围才需要“点某天看当天模型”，全部范围按月，不生成这张表
+            val dailyModels = if (byMonth) {
+                emptyMap()
+            } else {
+                usageRecordDAO.getTotalsByModelPerDay(since)
+                    .mapNotNull { usage: DailyModelUsage ->
+                        runCatching { LocalDate.parse(usage.day) }.getOrNull()?.let { day ->
+                            day to modelItem(
+                                usage.modelId,
+                                usage.modelName,
+                                usage.promptTokens + usage.completionTokens,
+                            )
+                        }
+                    }
+                    .groupBy({ it.first }, { it.second })
+            }
+            val providers = usageRecordDAO.getTotalsByProvider(since).map { usage: ProviderUsage ->
+                val provider = usage.providerId?.let { providerId ->
+                    settings.providers.find { it.id.toString() == providerId }
+                }
+                ProviderUsageItem(
+                    name = provider?.name?.ifBlank { null },
                     totalTokens = usage.promptTokens + usage.completionTokens,
+                    requests = usage.requests,
                 )
             }
             _usage.value = UsageStats(
@@ -156,6 +201,8 @@ class StatsVM(
                 points = points,
                 byMonth = byMonth,
                 models = models,
+                dailyModels = dailyModels,
+                providers = providers,
                 sources = usageRecordDAO.getTotalsBySource(since),
             )
         }

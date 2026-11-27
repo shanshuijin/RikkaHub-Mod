@@ -45,6 +45,28 @@ interface UsageRecordDAO {
     )
     suspend fun getTotalsByModel(since: Long): List<ModelUsage>
 
+    /** 每天（本地日期）按模型拆分，供用量柱状图选中某天时下钻 */
+    @Query(
+        "SELECT strftime('%Y-%m-%d', created_at / 1000, 'unixepoch', 'localtime') AS day, " +
+            "model_id AS modelId, MAX(model_name) AS modelName, " +
+            "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
+            "SUM(cached_tokens) AS cachedTokens " +
+            "FROM usage_record WHERE created_at >= :since " +
+            "GROUP BY day, COALESCE(model_id, model_name) " +
+            "ORDER BY day, SUM(prompt_tokens + completion_tokens) DESC"
+    )
+    suspend fun getTotalsByModelPerDay(since: Long): List<DailyModelUsage>
+
+    /** 按提供商汇总；回填的旧记录可能没有 provider_id，会落在空键上 */
+    @Query(
+        "SELECT provider_id AS providerId, COUNT(*) AS requests, " +
+            "SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
+            "SUM(cached_tokens) AS cachedTokens " +
+            "FROM usage_record WHERE created_at >= :since " +
+            "GROUP BY provider_id ORDER BY SUM(prompt_tokens + completion_tokens) DESC"
+    )
+    suspend fun getTotalsByProvider(since: Long): List<ProviderUsage>
+
     @Query(
         "SELECT source, SUM(prompt_tokens) AS promptTokens, SUM(completion_tokens) AS completionTokens, " +
             "SUM(cached_tokens) AS cachedTokens " +
@@ -82,6 +104,23 @@ data class ModelUsage(
 
 data class SourceUsage(
     val source: String,
+    val promptTokens: Long,
+    val completionTokens: Long,
+    val cachedTokens: Long,
+)
+
+data class DailyModelUsage(
+    val day: String,
+    val modelId: String?,
+    val modelName: String?,
+    val promptTokens: Long,
+    val completionTokens: Long,
+    val cachedTokens: Long,
+)
+
+data class ProviderUsage(
+    val providerId: String?,
+    val requests: Int,
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,

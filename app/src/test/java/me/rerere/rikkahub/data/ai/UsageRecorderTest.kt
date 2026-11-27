@@ -15,8 +15,10 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.TextGenerationResult
 import me.rerere.ai.ui.StreamChunk
 import me.rerere.ai.ui.UIMessage
+import me.rerere.rikkahub.data.db.dao.DailyModelUsage
 import me.rerere.rikkahub.data.db.dao.DayCount
 import me.rerere.rikkahub.data.db.dao.ModelUsage
+import me.rerere.rikkahub.data.db.dao.ProviderUsage
 import me.rerere.rikkahub.data.db.dao.SourceUsage
 import me.rerere.rikkahub.data.db.dao.UsageBucket
 import me.rerere.rikkahub.data.db.dao.UsageRecordDAO
@@ -88,10 +90,24 @@ class UsageRecorderTest {
     }
 
     @Test
-    fun `requests without usage are not recorded`() = runTest {
+    fun `chat requests without usage are recorded as zero rows for counting`() = runTest {
         val recorder = recorder()
         recorder.wrap(FakeProvider(result = null), tag).generateText(setting, emptyList(), params)
         recorder.wrap(FakeProvider(chunks = flow { emit(StreamChunk.TextDelta("text", "hi")) }), tag)
+            .streamText(setting, emptyList(), params).toList()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, dao.records.size)
+        assertTrue(dao.records.all { it.source == UsageSource.CHAT.name })
+        assertTrue(dao.records.all { it.promptTokens == 0 && it.completionTokens == 0 })
+    }
+
+    @Test
+    fun `non chat requests without usage are not recorded`() = runTest {
+        val recorder = recorder()
+        val titleTag = tag.copy(source = UsageSource.TITLE)
+        recorder.wrap(FakeProvider(result = null), titleTag).generateText(setting, emptyList(), params)
+        recorder.wrap(FakeProvider(chunks = flow { emit(StreamChunk.TextDelta("text", "hi")) }), titleTag)
             .streamText(setting, emptyList(), params).toList()
         testScheduler.advanceUntilIdle()
 
@@ -111,6 +127,10 @@ private class FakeUsageRecordDAO : UsageRecordDAO {
     override suspend fun getTotalsByBucket(format: String, since: Long) = emptyList<UsageBucket>()
 
     override suspend fun getTotalsByModel(since: Long) = emptyList<ModelUsage>()
+
+    override suspend fun getTotalsByModelPerDay(since: Long) = emptyList<DailyModelUsage>()
+
+    override suspend fun getTotalsByProvider(since: Long) = emptyList<ProviderUsage>()
 
     override suspend fun getRequestCountPerDay(source: String, since: Long) = emptyList<DayCount>()
 

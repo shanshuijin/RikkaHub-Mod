@@ -65,6 +65,10 @@ class ConversationRepository(
             }
     }
 
+    suspend fun getLatestConversationOfAssistant(assistantId: Uuid): Conversation? =
+        conversationDAO.getLatestConversationOfAssistant(assistantId.toString())
+            ?.let { conversationEntityToConversation(it, emptyList()) }
+
     suspend fun getTitlesOfAssistant(assistantId: Uuid): Set<String> =
         conversationDAO.getTitlesOfAssistant(assistantId.toString()).toSet()
 

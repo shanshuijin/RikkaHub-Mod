@@ -56,6 +56,7 @@ fun ChatMessageAssistantAvatar(
     message: UIMessage,
     loading: Boolean,
     model: Model?,
+    providerName: String? = null,
     assistant: Assistant?,
     modifier: Modifier = Modifier,
 ) {
@@ -105,7 +106,11 @@ fun ChatMessageAssistantAvatar(
                 ) {
                     if (settings.displaySetting.showModelName) {
                         Text(
-                            text = model.displayName,
+                            // 把中转站的自定义名放在模型名前，方便一眼看出这条回复来自哪个站
+                            text = providerName
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { "$it · ${model.displayName}" }
+                                ?: model.displayName,
                             style = MaterialTheme.typography.labelLargeEmphasized,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
