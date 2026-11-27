@@ -75,6 +75,12 @@ android {
 
     buildTypes {
         release {
+            // 个人 mod 包：-PmodBuild 时加 .mod 后缀，和官方包并存；默认不改包名
+            if (providers.gradleProperty("modBuild").isPresent) {
+                // 和上一版 debug mod 同包名/同签名，可直接覆盖安装并保留数据；
+                // 但这是 release 构建，BuildConfig.DEBUG=false，不会显示开发模式角标
+                applicationIdSuffix = ".debug"
+            }
             signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true

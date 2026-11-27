@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,10 @@ fun ChatMessageAssistantAvatar(
     val settings = LocalSettings.current
     val showIcon = settings.displaySetting.showModelIcon
     val useAssistantAvatar = assistant?.useAssistantAvatar == true
+    val modelLabel = model?.let { current ->
+        providerName?.takeIf { it.isNotBlank() }?.let { "$it · ${current.displayName}" }
+            ?: current.displayName
+    }
     if (message.role == MessageRole.ASSISTANT && (model != null || useAssistantAvatar)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -78,10 +83,9 @@ fun ChatMessageAssistantAvatar(
                         loading = loading,
                     )
                 }
-                Row(
+                Column(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     if (settings.displaySetting.showModelName) {
                         Text(
@@ -89,6 +93,15 @@ fun ChatMessageAssistantAvatar(
                             style = MaterialTheme.typography.labelLargeEmphasized,
                             maxLines = 1,
                         )
+                        modelLabel?.let { label ->
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             } else if (model != null) {
