@@ -88,7 +88,6 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val range by vm.range.collectAsStateWithLifecycle()
-    val quota by vm.quota.collectAsStateWithLifecycle()
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -128,13 +127,6 @@ fun StatsPage(vm: StatsVM = koinViewModel()) {
                 item {
                     StatsGrid(
                         stats = stats,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    )
-                }
-                item {
-                    QuotaOverviewCard(
-                        state = quota,
-                        onRefresh = vm::refreshQuota,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }

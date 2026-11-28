@@ -1,0 +1,129 @@
+package me.rerere.rikkahub.data.ai.quota
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.rikkahub.data.repository.QuotaSiteConfig
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/**
+ * New API 的管理端只读接口：
+ * - GET /api/status      公开，拿 quota_per_unit / 汇率 / 显示类型
+ * - GET /api/user/self   UserAuth，拿钱包 quota、used_quota、request_count
+ * - GET /api/data/self   UserAuth，按时间范围拿 count / quota（数据看板）
+ *
+ * UserAuth 需要控制台的系统访问令牌 + New-Api-User 用户 ID，不是 sk- API Key。
+ */
+class NewApiQuotaClient(client: OkHttpClient) {
+    private val client = client.newBuilder()
+        .callTimeout(15, TimeUnit.SECONDS)
+        .build()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun fetchStatus(origin: String): QuotaServerStatus = withContext(Dispatchers.IO) {
+        val root = getJson(origin + "/api/status", null)
+        val data = (root["data"] as? JsonObject) ?: root
+        val quotaPerUnit = data["quota_per_unit"]?.jsonPrimitive?.doubleOrNull
+            ?: data["quotaPerUnit"]?.jsonPrimitive?.doubleOrNull
+            ?: 500_000.0
+        val exchangeRate = data["usd_exchange_rate"]?.jsonPrimitive?.doubleOrNull
+            ?: data["usdExchangeRate"]?.jsonPrimitive?.doubleOrNull
+            ?: 1.0
+        val explicitType = data["quota_display_type"]?.jsonPrimitive?.content
+            ?: data["quotaDisplayType"]?.jsonPrimitive?.content
+        val displayInCurrency = data["display_in_currency"]?.jsonPrimitive?.booleanOrNull
+        val type = explicitType?.uppercase()
+            ?: if (displayInCurrency == false) "TOKENS" else "USD"
+        QuotaServerStatus(quotaPerUnit, exchangeRate, type)
+    }
+
+    suspend fun fetchWallet(config: QuotaSiteConfig): QuotaWallet = withContext(Dispatchers.IO) {
+        val root = getJson(config.origin + "/api/user/self", config)
+        val data = (root["data"] as? JsonObject) ?: root
+        QuotaWallet(
+            balanceRaw = data.amount("quota") ?: throw IOException("用户信息里没有 quota"),
+            usedRaw = data.amount("used_quota") ?: 0.0,
+            requestCount = data["request_count"]?.jsonPrimitive?.intOrNull ?: 0,
+        )
+    }
+
+    suspend fun fetchPeriod(config: QuotaSiteConfig, startSeconds: Long, endSeconds: Long): QuotaPeriod =
+        withContext(Dispatchers.IO) {
+            val url = config.origin + "/api/data/self?start_timestamp=" + startSeconds +
+                "&end_timestamp=" + endSeconds
+            val root = getJson(url, config)
+            val rows = root["data"] as? JsonArray ?: throw IOException("数据看板没有返回列表")
+            var quota = 0.0
+            var calls = 0
+            var tokens = 0L
+            rows.forEach { row ->
+                val obj = row as? JsonObject ?: return@forEach
+                quota += obj.amount("quota") ?: 0.0
+                calls += obj["count"]?.jsonPrimitive?.intOrNull ?: 0
+                tokens += obj["token_used"]?.jsonPrimitive?.intOrNull?.toLong() ?: 0L
+            }
+            QuotaPeriod(quota, calls, tokens)
+        }
+
+    private fun getJson(url: String, config: QuotaSiteConfig?): JsonObject {
+        val builder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+        if (config != null) {
+            builder.header("Authorization", "Bearer " + config.accessToken)
+            builder.header("New-Api-User", config.userId)
+        }
+        client.newCall(builder.get().build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("HTTP " + response.code + ": " + body.take(160))
+            }
+            val root = runCatching { json.parseToJsonElement(body) as JsonObject }
+                .getOrElse { throw IOException("返回不是 JSON: " + body.take(120)) }
+            val success = root["success"]?.jsonPrimitive?.booleanOrNull
+            if (success == false) {
+                val message = root["message"]?.jsonPrimitive?.content
+                    ?: root["error"]?.toString()?.take(200)
+                    ?: "接口返回失败"
+                throw IOException(message)
+            }
+            return root
+        }
+    }
+
+    private fun JsonObject.amount(field: String): Double? =
+        get(field)?.jsonPrimitive?.doubleOrNull
+}
+
+data class QuotaServerStatus(
+    val quotaPerUnit: Double,
+    val exchangeRate: Double,
+    val displayType: String,
+) {
+    fun toDisplay(raw: Double): Double = when (displayType) {
+        "CNY" -> raw / quotaPerUnit.coerceAtLeast(1.0) * exchangeRate
+        "TOKENS" -> raw
+        else -> raw / quotaPerUnit.coerceAtLeast(1.0)
+    }
+}
+
+data class QuotaWallet(
+    val balanceRaw: Double,
+    val usedRaw: Double,
+    val requestCount: Int,
+)
+
+data class QuotaPeriod(
+    val spendRaw: Double,
+    val calls: Int,
+    val tokens: Long,
+)

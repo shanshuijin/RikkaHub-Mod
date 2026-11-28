@@ -130,7 +130,6 @@ class StatsVM(
     init {
         viewModelScope.launch { loadStats() }
         loadUsage(_range.value)
-        refreshQuota()
     }
 
     fun refreshQuota() {
