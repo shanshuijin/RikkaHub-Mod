@@ -1638,6 +1638,7 @@
   <string name="quota_summary_calls">Calls</string>
   <string name="quota_summary_wallet">Wallet</string>
   <string name="quota_summary_sites">%1$d of %2$d sites configured</string>
+  <string name="quota_ranking_header">%1$s · ranked by %2$s</string>
   <string name="quota_low_balance">Low balance</string>
   <string name="quota_configure">Configure</string>
   <string name="quota_unconfigured">Not configured · add a system access token and user ID</string>

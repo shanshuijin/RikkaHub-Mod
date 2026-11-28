@@ -1637,6 +1637,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quota_summary_calls">总调用</string>
   <string name="quota_summary_wallet">总余额</string>
   <string name="quota_summary_sites">已接入 %1$d / %2$d 个站点</string>
+  <string name="quota_ranking_header">%1$s · 按%2$s排行</string>
   <string name="quota_low_balance">余额不足</string>
   <string name="quota_configure">配置</string>
   <string name="quota_unconfigured">未接入 · 需要系统访问令牌和用户 ID</string>

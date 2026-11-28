@@ -80,7 +80,14 @@ class QuotaVM(
 
     fun selectRange(range: QuotaRange) {
         if (range == _ui.value.range) return
-        _ui.value = _ui.value.copy(range = range, loading = true)
+        _ui.value = _ui.value.copy(
+            range = range,
+            loading = true,
+            sites = emptyList(),
+            totalSpend = null,
+            totalCalls = null,
+            totalWallet = null,
+        )
         reload()
     }
 

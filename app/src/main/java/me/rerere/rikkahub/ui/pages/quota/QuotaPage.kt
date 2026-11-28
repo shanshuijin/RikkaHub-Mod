@@ -98,6 +98,17 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                 )
             }
             item {
+                Text(
+                    text = stringResource(
+                        R.string.quota_ranking_header,
+                        quotaRangeLabel(ui.range),
+                        quotaMetricLabel(ui.metric),
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            item {
                 QuotaLoginCard(
                     username = ui.loginUsername,
                     onLogin = { loginDialog = true },
@@ -262,6 +273,24 @@ private fun QuotaLoginDialog(
         },
     )
 }
+
+@Composable
+private fun quotaRangeLabel(range: QuotaRange): String = stringResource(
+    when (range) {
+        QuotaRange.TODAY -> R.string.quota_range_today
+        QuotaRange.WEEK -> R.string.quota_range_week
+        QuotaRange.MONTH -> R.string.quota_range_month
+        QuotaRange.ALL -> R.string.quota_range_all
+    }
+)
+
+@Composable
+private fun quotaMetricLabel(metric: QuotaMetric): String = stringResource(
+    when (metric) {
+        QuotaMetric.SPEND -> R.string.quota_metric_spend
+        QuotaMetric.CALLS -> R.string.quota_metric_calls
+    }
+)
 
 @Composable
 private fun QuotaRangeSelector(
