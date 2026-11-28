@@ -56,6 +56,7 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by remember { mutableStateOf<QuotaSiteItem?>(null) }
+    var loginDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -97,6 +98,13 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                 )
             }
             item {
+                QuotaLoginCard(
+                    username = ui.loginUsername,
+                    onLogin = { loginDialog = true },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            item {
                 QuotaSummary(
                     ui = ui,
                     modifier = Modifier.padding(horizontal = 8.dp),
@@ -132,6 +140,16 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
         }
     }
 
+    if (loginDialog) {
+        QuotaLoginDialog(
+            onDismiss = { loginDialog = false },
+            onSave = { username, password ->
+                vm.loginAll(username, password)
+                loginDialog = false
+            },
+        )
+    }
+
     editing?.let { item ->
         SiteConfigDialog(
             item = item,
@@ -151,6 +169,98 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
             },
         )
     }
+}
+
+@Composable
+private fun QuotaLoginCard(
+    username: String?,
+    onLogin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.quota_login_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = if (username != null) {
+                        stringResource(R.string.quota_login_logged_in, username)
+                    } else {
+                        stringResource(R.string.quota_login_desc)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onLogin) {
+                Text(
+                    stringResource(
+                        if (username != null) R.string.quota_login_relogin
+                        else R.string.quota_login_button
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuotaLoginDialog(
+    onDismiss: () -> Unit,
+    onSave: (username: String, password: String) -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.quota_login_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.quota_login_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text(stringResource(R.string.quota_login_username)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.quota_login_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = username.isNotBlank() && password.isNotBlank(),
+                onClick = { onSave(username, password) },
+            ) {
+                Text(stringResource(R.string.quota_login_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.quota_login_cancel))
+            }
+        },
+    )
 }
 
 @Composable

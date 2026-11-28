@@ -1645,6 +1645,15 @@
   <string name="quota_site_spend">Spend %1$s</string>
   <string name="quota_site_calls">Calls %1$s</string>
   <string name="quota_site_all">All: %1$s · %2$s calls</string>
+  <string name="quota_login_title">Site account</string>
+  <string name="quota_login_desc">Use one New API username and password for all sites; each site gets its own access token automatically.</string>
+  <string name="quota_login_logged_in">Signed in as %1$s · sites connect automatically</string>
+  <string name="quota_login_button">Sign in all sites</string>
+  <string name="quota_login_relogin">Sign in again</string>
+  <string name="quota_login_username">Username</string>
+  <string name="quota_login_password">Password</string>
+  <string name="quota_login_save">Sign in</string>
+  <string name="quota_login_cancel">Cancel</string>
   <string name="quota_config_title">Configure %1$s</string>
   <string name="quota_config_desc">Use the New API console\'s system access token and numeric user ID. This is not the sk- API key.</string>
   <string name="quota_config_user_id">User ID</string>

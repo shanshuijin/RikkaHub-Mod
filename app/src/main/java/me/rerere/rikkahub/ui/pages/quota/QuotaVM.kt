@@ -15,6 +15,7 @@ import me.rerere.rikkahub.data.ai.quota.QuotaPeriod
 import me.rerere.rikkahub.data.ai.quota.QuotaServerStatus
 import me.rerere.rikkahub.data.ai.quota.QuotaWallet
 import me.rerere.rikkahub.data.datastore.SettingsStore
+import me.rerere.rikkahub.data.repository.QuotaLoginCredential
 import me.rerere.rikkahub.data.repository.QuotaSiteConfig
 import me.rerere.rikkahub.data.repository.QuotaSiteConfigStore
 import java.net.URI
@@ -57,6 +58,7 @@ data class QuotaUiState(
     val totalCalls: Int? = null,
     val totalWallet: Double? = null,
     val configuredCount: Int = 0,
+    val loginUsername: String? = null,
 )
 
 class QuotaVM(
@@ -96,6 +98,22 @@ class QuotaVM(
 
     fun configFor(origin: String): QuotaSiteConfig? = configs[origin]
 
+    /** 所有站点共用一套账号密码：登录一次，之后每个站点各自换 access token */
+    fun loginAll(username: String, password: String) {
+        val user = username.trim()
+        if (user.isBlank() || password.isBlank()) return
+        viewModelScope.launch {
+            configStore.saveCredential(QuotaLoginCredential(user, password))
+            // 重新登录时清掉自动登录拿到的 token，手动令牌保留
+            configs.filterValues { it.expiresAt > 0 }.keys.toList().forEach { origin ->
+                configStore.remove(origin)
+            }
+            statusCache.clear()
+            walletCache.clear()
+            reload()
+        }
+    }
+
     fun saveConfig(origin: String, accessToken: String, userId: String) {
         viewModelScope.launch {
             val existing = configs[origin]
@@ -122,7 +140,11 @@ class QuotaVM(
         job?.cancel()
         job = viewModelScope.launch {
             val settings = settingsStore.awaitLoaded()
-            configs = configStore.load()
+            val storedConfigs = configStore.load()
+            val credential = configStore.loadCredential()
+            val workingConfigs = storedConfigs.toMutableMap()
+            configs = storedConfigs
+
             val groups = settings.providers
                 .filterIsInstance<ProviderSetting.ApiKey>()
                 .filter { it.enabled && it.baseUrl.isNotBlank() }
@@ -144,26 +166,56 @@ class QuotaVM(
             val items = coroutineScope {
                 groups.map { (origin, names) ->
                     async {
-                        val config = configs[origin]
-                        if (config == null) {
-                            return@async QuotaSiteItem(
-                                origin = origin,
-                                host = hostOf(origin),
-                                providerNames = names.distinct(),
-                                configured = false,
-                            )
+                        var config = workingConfigs[origin]
+                        if (config == null || config.isExpired()) {
+                            if (credential == null) {
+                                return@async QuotaSiteItem(
+                                    origin = origin,
+                                    host = hostOf(origin),
+                                    providerNames = names.distinct(),
+                                    configured = false,
+                                    error = if (config != null) "登录已过期，请重新登录" else null,
+                                )
+                            }
+                            try {
+                                val login = client.login(origin, credential.username, credential.password)
+                                config = QuotaSiteConfig(
+                                    origin = origin,
+                                    accessToken = login.accessToken,
+                                    userId = login.userId,
+                                    expiresAt = login.expiresAt,
+                                )
+                                workingConfigs[origin] = config
+                                configStore.save(config)
+                            } catch (error: Exception) {
+                                return@async QuotaSiteItem(
+                                    origin = origin,
+                                    host = hostOf(origin),
+                                    providerNames = names.distinct(),
+                                    configured = true,
+                                    error = "登录失败: " + (error.message ?: "未知错误"),
+                                )
+                            }
                         }
+
+                        val activeConfig = config ?: return@async QuotaSiteItem(
+                            origin = origin,
+                            host = hostOf(origin),
+                            providerNames = names.distinct(),
+                            configured = false,
+                        )
+
                         runCatching {
                             val status = statusCache[origin] ?: client.fetchStatus(origin).also {
                                 statusCache[origin] = it
                             }
-                            val wallet = walletCache[origin] ?: client.fetchWallet(config).also {
+                            val wallet = walletCache[origin] ?: client.fetchWallet(activeConfig).also {
                                 walletCache[origin] = it
                             }
                             val period = if (range == QuotaRange.ALL) {
                                 QuotaPeriod(wallet.usedRaw, wallet.requestCount, 0)
                             } else {
-                                client.fetchPeriod(config, startSeconds, endSeconds)
+                                client.fetchPeriod(activeConfig, startSeconds, endSeconds)
                             }
                             val balance = status.toDisplay(wallet.balanceRaw)
                             QuotaSiteItem(
@@ -191,6 +243,7 @@ class QuotaVM(
                 }.awaitAll()
             }
 
+            configs = workingConfigs
             _ui.value = _ui.value.copy(
                 loading = false,
                 sites = sort(items, _ui.value.metric),
@@ -202,6 +255,7 @@ class QuotaVM(
                     items.any { site -> site.wallet != null }
                 },
                 configuredCount = items.count { it.configured },
+                loginUsername = credential?.username,
             )
         }
     }
@@ -233,4 +287,10 @@ class QuotaVM(
 
     private fun hostOf(origin: String): String =
         runCatching { URI(origin).host ?: origin }.getOrDefault(origin)
+
+    private fun QuotaSiteConfig.isExpired(): Boolean {
+        if (expiresAt <= 0) return false
+        val nowSeconds = System.currentTimeMillis() / 1000
+        return expiresAt <= nowSeconds + 60
+    }
 }

@@ -2,6 +2,8 @@ package me.rerere.rikkahub.data.repository
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -14,6 +16,15 @@ data class QuotaSiteConfig(
     val origin: String,
     val accessToken: String,
     val userId: String,
+    /** 登录接口返回的 access token 过期时间（Unix 秒）；0 表示手动令牌/不自动过期 */
+    val expiresAt: Long = 0,
+)
+
+/** 所有站点共用的 New API 账号密码；只存在本机，用于 token 过期后自动重新登录 */
+@Serializable
+data class QuotaLoginCredential(
+    val username: String,
+    val password: String,
 )
 
 /**
@@ -25,24 +36,50 @@ class QuotaSiteConfigStore(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     private val prefs = context.getSharedPreferences("quota_site_configs", Context.MODE_PRIVATE)
+    private val mutex = Mutex()
 
     suspend fun load(): Map<String, QuotaSiteConfig> = withContext(Dispatchers.IO) {
-        val raw = prefs.getString(KEY_CONFIGS, null) ?: return@withContext emptyMap()
-        runCatching {
-            json.decodeFromString<Map<String, QuotaSiteConfig>>(raw)
-        }.getOrDefault(emptyMap())
+        mutex.withLock {
+            val raw = prefs.getString(KEY_CONFIGS, null) ?: return@withLock emptyMap()
+            runCatching {
+                json.decodeFromString<Map<String, QuotaSiteConfig>>(raw)
+            }.getOrDefault(emptyMap())
+        }
     }
 
     suspend fun save(config: QuotaSiteConfig) = withContext(Dispatchers.IO) {
-        val all = loadSync().toMutableMap()
-        all[config.origin] = config
-        prefs.edit().putString(KEY_CONFIGS, json.encodeToString(all)).apply()
+        mutex.withLock {
+            val all = loadSync().toMutableMap()
+            all[config.origin] = config
+            prefs.edit().putString(KEY_CONFIGS, json.encodeToString(all)).apply()
+        }
     }
 
     suspend fun remove(origin: String) = withContext(Dispatchers.IO) {
-        val all = loadSync().toMutableMap()
-        all.remove(origin)
-        prefs.edit().putString(KEY_CONFIGS, json.encodeToString(all)).apply()
+        mutex.withLock {
+            val all = loadSync().toMutableMap()
+            all.remove(origin)
+            prefs.edit().putString(KEY_CONFIGS, json.encodeToString(all)).apply()
+        }
+    }
+
+    suspend fun loadCredential(): QuotaLoginCredential? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val raw = prefs.getString(KEY_LOGIN, null) ?: return@withLock null
+            runCatching { json.decodeFromString<QuotaLoginCredential>(raw) }.getOrNull()
+        }
+    }
+
+    suspend fun saveCredential(credential: QuotaLoginCredential) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            prefs.edit().putString(KEY_LOGIN, json.encodeToString(credential)).apply()
+        }
+    }
+
+    suspend fun clearCredential() = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            prefs.edit().remove(KEY_LOGIN).apply()
+        }
     }
 
     private fun loadSync(): Map<String, QuotaSiteConfig> {
@@ -54,5 +91,6 @@ class QuotaSiteConfigStore(
 
     private companion object {
         const val KEY_CONFIGS = "configs"
+        const val KEY_LOGIN = "login"
     }
 }

@@ -1644,6 +1644,15 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quota_site_spend">花费 %1$s</string>
   <string name="quota_site_calls">调用 %1$s</string>
   <string name="quota_site_all">全部：%1$s · %2$s 次</string>
+  <string name="quota_login_title">站点账号</string>
+  <string name="quota_login_desc">所有站点共用一套 New API 用户名和密码，登录一次后自动为每个站点获取访问令牌。</string>
+  <string name="quota_login_logged_in">已登录 %1$s · 站点会自动接入</string>
+  <string name="quota_login_button">一次登录所有站点</string>
+  <string name="quota_login_relogin">重新登录</string>
+  <string name="quota_login_username">用户名</string>
+  <string name="quota_login_password">密码</string>
+  <string name="quota_login_save">登录</string>
+  <string name="quota_login_cancel">取消</string>
   <string name="quota_config_title">配置 %1$s</string>
   <string name="quota_config_desc">填 New API 控制台的系统访问令牌和数字用户 ID，不是 sk- API Key。</string>
   <string name="quota_config_user_id">用户 ID</string>

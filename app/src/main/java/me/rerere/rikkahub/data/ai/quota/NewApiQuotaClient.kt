@@ -6,12 +6,17 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import me.rerere.rikkahub.data.repository.QuotaSiteConfig
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -28,6 +33,49 @@ class NewApiQuotaClient(client: OkHttpClient) {
         .callTimeout(15, TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * 用站点账号密码登录，拿 access_token + 用户 ID。
+     * 所有站点同一套账号时，调用方只需要保存一份 QuotaLoginCredential。
+     */
+    suspend fun login(origin: String, username: String, password: String): QuotaLoginResult =
+        withContext(Dispatchers.IO) {
+            val payload = buildJsonObject {
+                put("username", username)
+                put("password", password)
+            }.toString()
+            val request = Request.Builder()
+                .url(origin + "/api/user/login")
+                .header("Accept", "application/json")
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw IOException("HTTP " + response.code + ": " + body.take(160))
+                }
+                val root = runCatching { json.parseToJsonElement(body) as JsonObject }
+                    .getOrElse { throw IOException("登录返回不是 JSON: " + body.take(120)) }
+                if (root["success"]?.jsonPrimitive?.booleanOrNull == false) {
+                    throw IOException(root["message"]?.jsonPrimitive?.content ?: "登录失败")
+                }
+                val data = root["data"] as? JsonObject
+                    ?: throw IOException("登录返回格式异常")
+                val token = data["access_token"]?.jsonPrimitive?.content
+                    ?: data["token"]?.jsonPrimitive?.content
+                    ?: throw IOException("该站登录没有返回 access_token（可能需要 2FA/Passkey，请改用系统令牌配置）")
+                val userId = (data["user"] as? JsonObject)
+                    ?.get("id")?.jsonPrimitive?.content
+                    ?: data["user_id"]?.jsonPrimitive?.content
+                    ?: data["id"]?.jsonPrimitive?.content
+                    ?: throw IOException("登录返回没有用户 ID")
+                val rawExpiry = data["access_expires_at"]?.jsonPrimitive?.longOrNull ?: 0L
+                val normalized = if (rawExpiry > 10_000_000_000L) rawExpiry / 1000 else rawExpiry
+                // 有些站点不返回过期时间；保守按 1 小时视为过期，靠保存的账号密码自动续
+                val expiresAt = if (normalized > 0) normalized else System.currentTimeMillis() / 1000 + 3600
+                QuotaLoginResult(token, userId, expiresAt)
+            }
+        }
 
     suspend fun fetchStatus(origin: String): QuotaServerStatus = withContext(Dispatchers.IO) {
         val root = getJson(origin + "/api/status", null)
@@ -103,6 +151,12 @@ class NewApiQuotaClient(client: OkHttpClient) {
     private fun JsonObject.amount(field: String): Double? =
         get(field)?.jsonPrimitive?.doubleOrNull
 }
+
+data class QuotaLoginResult(
+    val accessToken: String,
+    val userId: String,
+    val expiresAt: Long,
+)
 
 data class QuotaServerStatus(
     val quotaPerUnit: Double,
