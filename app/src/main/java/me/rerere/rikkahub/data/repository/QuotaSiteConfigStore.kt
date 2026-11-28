@@ -18,6 +18,11 @@ data class QuotaSiteConfig(
     val userId: String,
     /** 登录接口返回的 access token 过期时间（Unix 秒）；0 表示手动令牌/不自动过期 */
     val expiresAt: Long = 0,
+    /** 该站单独的登录账号；为空时使用全局共用账号 */
+    val username: String? = null,
+    val password: String? = null,
+    /** 接口返回的额度单位换算到 CNY 的倍率；100 额度=1 元时填 0.01 */
+    val displayRate: Double = 1.0,
 )
 
 /** 所有站点共用的 New API 账号密码；只存在本机，用于 token 过期后自动重新登录 */

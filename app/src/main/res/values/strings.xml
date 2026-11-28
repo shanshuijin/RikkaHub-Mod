@@ -1642,6 +1642,9 @@
   <string name="quota_low_balance">Low balance</string>
   <string name="quota_configure">Configure</string>
   <string name="quota_unconfigured">Not configured · add a system access token and user ID</string>
+  <string name="quota_site_balance_label">Balance</string>
+  <string name="quota_site_spend_label">Spend</string>
+  <string name="quota_site_calls_label">Calls</string>
   <string name="quota_site_wallet">Balance %1$s</string>
   <string name="quota_site_spend">Spend %1$s</string>
   <string name="quota_site_calls">Calls %1$s</string>
@@ -1657,7 +1660,11 @@
   <string name="quota_login_cancel">Cancel</string>
   <string name="quota_config_title">Configure %1$s</string>
   <string name="quota_config_desc">Use the New API console\'s system access token and numeric user ID. This is not the sk- API key.</string>
+  <string name="quota_config_site_username">Site username (optional)</string>
+  <string name="quota_config_site_password">Site password (optional)</string>
   <string name="quota_config_user_id">User ID</string>
+  <string name="quota_config_rate">CNY conversion (×)</string>
+  <string name="quota_config_rate_hint">100 units = 1 CNY → 0.01</string>
   <string name="quota_config_token">System access token</string>
   <string name="quota_config_token_keep">Saved; leave blank to keep</string>
   <string name="quota_config_token_hint">Paste access token</string>

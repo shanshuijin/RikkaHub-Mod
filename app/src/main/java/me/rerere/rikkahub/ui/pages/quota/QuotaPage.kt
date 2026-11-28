@@ -166,8 +166,8 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
             item = item,
             existing = vm.configFor(item.origin),
             onDismiss = { editing = null },
-            onSave = { token, userId ->
-                vm.saveConfig(item.origin, token, userId)
+            onSave = { token, userId, username, password, rate ->
+                vm.saveConfig(item.origin, token, userId, username, password, rate)
                 editing = null
             },
             onDelete = if (vm.configFor(item.origin) != null) {
@@ -410,13 +410,21 @@ private fun QuotaSiteCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.size(8.dp))
-                Text(
-                    text = item.host,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.providerNames.joinToString(" · ").ifBlank { item.host },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = item.host,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (item.lowBalance) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
@@ -435,16 +443,6 @@ private fun QuotaSiteCard(
                 }
             }
 
-            if (item.providerNames.isNotEmpty()) {
-                Text(
-                    text = item.providerNames.joinToString(" · "),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
             if (!item.configured) {
                 Text(
                     text = stringResource(R.string.quota_unconfigured),
@@ -460,19 +458,21 @@ private fun QuotaSiteCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = stringResource(R.string.quota_site_wallet, formatMoney(item.wallet)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    MetricBlock(
+                        label = stringResource(R.string.quota_site_balance_label),
+                        value = formatMoney(item.wallet),
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = stringResource(R.string.quota_site_spend, formatMoney(item.periodSpend)),
-                        style = MaterialTheme.typography.labelMedium,
+                    MetricBlock(
+                        label = stringResource(R.string.quota_site_spend_label),
+                        value = formatMoney(item.periodSpend),
+                        modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = stringResource(R.string.quota_site_calls, formatCalls(item.periodCalls)),
-                        style = MaterialTheme.typography.labelMedium,
+                    MetricBlock(
+                        label = stringResource(R.string.quota_site_calls_label),
+                        value = formatCalls(item.periodCalls),
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Text(
@@ -490,15 +490,37 @@ private fun QuotaSiteCard(
 }
 
 @Composable
+private fun MetricBlock(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 private fun SiteConfigDialog(
     item: QuotaSiteItem,
     existing: QuotaSiteConfig?,
     onDismiss: () -> Unit,
-    onSave: (token: String, userId: String) -> Unit,
+    onSave: (token: String, userId: String, username: String, password: String, rate: Double?) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     var token by remember(item.origin) { mutableStateOf("") }
     var userId by remember(item.origin) { mutableStateOf(existing?.userId.orEmpty()) }
+    var siteUsername by remember(item.origin) { mutableStateOf(existing?.username.orEmpty()) }
+    var sitePassword by remember(item.origin) { mutableStateOf("") }
+    var rateText by remember(item.origin) {
+        mutableStateOf(((existing?.displayRate ?: 1.0).takeIf { it != 1.0 })?.toString().orEmpty())
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -511,10 +533,38 @@ private fun SiteConfigDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
+                    value = siteUsername,
+                    onValueChange = { siteUsername = it },
+                    label = { Text(stringResource(R.string.quota_config_site_username)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = sitePassword,
+                    onValueChange = { sitePassword = it },
+                    label = { Text(stringResource(R.string.quota_config_site_password)) },
+                    placeholder = {
+                        Text(stringResource(R.string.quota_config_token_keep))
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
                     value = userId,
                     onValueChange = { userId = it },
                     label = { Text(stringResource(R.string.quota_config_user_id)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = rateText,
+                    onValueChange = { rateText = it },
+                    label = { Text(stringResource(R.string.quota_config_rate)) },
+                    placeholder = { Text("1.0") },
+                    supportingText = { Text(stringResource(R.string.quota_config_rate_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -537,9 +587,19 @@ private fun SiteConfigDialog(
             }
         },
         confirmButton = {
+            val canSave = (siteUsername.isNotBlank() && sitePassword.isNotBlank()) ||
+                (userId.isNotBlank() && (token.isNotBlank() || existing != null))
             TextButton(
-                enabled = userId.isNotBlank() && (token.isNotBlank() || existing != null),
-                onClick = { onSave(token, userId) },
+                enabled = canSave,
+                onClick = {
+                    onSave(
+                        token,
+                        userId,
+                        siteUsername,
+                        sitePassword,
+                        rateText.trim().toDoubleOrNull()?.takeIf { it > 0 },
+                    )
+                },
             ) {
                 Text(stringResource(R.string.quota_config_save))
             }
