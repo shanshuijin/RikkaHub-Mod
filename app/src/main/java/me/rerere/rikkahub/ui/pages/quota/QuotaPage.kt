@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.quota
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -33,18 +35,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.AlertCircle
+import me.rerere.hugeicons.stroke.ArrowDown01
 import me.rerere.hugeicons.stroke.Refresh01
+import me.rerere.hugeicons.stroke.Settings03
+import me.rerere.hugeicons.stroke.UserCircle
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.repository.QuotaSiteConfig
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
-import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceLabel
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.utils.plus
 import androidx.compose.ui.res.stringResource
@@ -91,24 +98,6 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                 )
             }
             item {
-                QuotaMetricSelector(
-                    metric = ui.metric,
-                    onSelect = vm::selectMetric,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-            item {
-                Text(
-                    text = stringResource(
-                        R.string.quota_ranking_header,
-                        quotaRangeLabel(ui.range),
-                        quotaMetricLabel(ui.metric),
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-            item {
                 QuotaLoginCard(
                     username = ui.loginUsername,
                     onLogin = { loginDialog = true },
@@ -118,6 +107,14 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
             item {
                 QuotaSummary(
                     ui = ui,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            item {
+                QuotaRankingHeader(
+                    range = ui.range,
+                    metric = ui.metric,
+                    onSelectMetric = vm::selectMetric,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -147,6 +144,15 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.quota_page_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                )
             }
         }
     }
@@ -190,16 +196,31 @@ private fun QuotaLoginCard(
 ) {
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = HugeIcons.UserCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.size(10.dp))
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
                     text = stringResource(R.string.quota_login_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
                     text = if (username != null) {
@@ -207,16 +228,17 @@ private fun QuotaLoginCard(
                     } else {
                         stringResource(R.string.quota_login_desc)
                     },
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             TextButton(onClick = onLogin) {
                 Text(
-                    stringResource(
+                    text = stringResource(
                         if (username != null) R.string.quota_login_relogin
                         else R.string.quota_login_button
-                    )
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
@@ -289,6 +311,7 @@ private fun quotaMetricLabel(metric: QuotaMetric): String = stringResource(
     when (metric) {
         QuotaMetric.SPEND -> R.string.quota_metric_spend
         QuotaMetric.CALLS -> R.string.quota_metric_calls
+        QuotaMetric.AVERAGE -> R.string.quota_metric_average
     }
 )
 
@@ -298,47 +321,99 @@ private fun QuotaRangeSelector(
     onSelect: (QuotaRange) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ConnectedChoiceButtons(
-        options = QuotaRange.entries,
-        selected = range,
-        onSelect = onSelect,
-        modifier = modifier,
-    ) { option, selected ->
-        ConnectedChoiceLabel(
-            text = stringResource(
-                when (option) {
-                    QuotaRange.TODAY -> R.string.quota_range_today
-                    QuotaRange.WEEK -> R.string.quota_range_week
-                    QuotaRange.MONTH -> R.string.quota_range_month
-                    QuotaRange.ALL -> R.string.quota_range_all
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        QuotaRange.entries.forEach { option ->
+            val selected = option == range
+            Surface(
+                onClick = { onSelect(option) },
+                shape = RoundedCornerShape(if (selected) 26.dp else 12.dp),
+                color = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = quotaRangeLabel(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
                 }
-            ),
-            selected = selected,
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuotaRankingHeader(
+    range: QuotaRange,
+    metric: QuotaMetric,
+    onSelectMetric: (QuotaMetric) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().height(58.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.quota_ranking_sites_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = " " + quotaRangeLabel(range),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        QuotaSortButton(
+            label = stringResource(R.string.quota_metric_spend),
+            selected = metric == QuotaMetric.SPEND,
+            onClick = { onSelectMetric(QuotaMetric.SPEND) },
+        )
+        QuotaSortButton(
+            label = stringResource(R.string.quota_metric_calls),
+            selected = metric == QuotaMetric.CALLS,
+            onClick = { onSelectMetric(QuotaMetric.CALLS) },
+        )
+        QuotaSortButton(
+            label = stringResource(R.string.quota_metric_average),
+            selected = metric == QuotaMetric.AVERAGE,
+            onClick = { onSelectMetric(QuotaMetric.AVERAGE) },
         )
     }
 }
 
 @Composable
-private fun QuotaMetricSelector(
-    metric: QuotaMetric,
-    onSelect: (QuotaMetric) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ConnectedChoiceButtons(
-        options = QuotaMetric.entries,
-        selected = metric,
-        onSelect = onSelect,
-        modifier = modifier,
-    ) { option, selected ->
-        ConnectedChoiceLabel(
-            text = stringResource(
-                when (option) {
-                    QuotaMetric.SPEND -> R.string.quota_metric_spend
-                    QuotaMetric.CALLS -> R.string.quota_metric_calls
-                }
-            ),
-            selected = selected,
+private fun QuotaSortButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
+        if (selected) {
+            Icon(
+                imageVector = HugeIcons.ArrowDown01,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -346,10 +421,35 @@ private fun QuotaMetricSelector(
 private fun QuotaSummary(ui: QuotaUiState, modifier: Modifier = Modifier) {
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 17.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        when (ui.range) {
+                            QuotaRange.TODAY -> R.string.quota_summary_today
+                            QuotaRange.WEEK -> R.string.quota_summary_week
+                            QuotaRange.MONTH -> R.string.quota_summary_month
+                            QuotaRange.ALL -> R.string.quota_summary_all
+                        }
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.quota_summary_currency),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SummaryCell(
+                    label = stringResource(R.string.quota_summary_wallet),
+                    value = formatMoney(ui.totalWallet),
+                    highlighted = true,
+                    modifier = Modifier.weight(1f),
+                )
                 SummaryCell(
                     label = stringResource(R.string.quota_summary_spend),
                     value = formatMoney(ui.totalSpend),
@@ -361,8 +461,8 @@ private fun QuotaSummary(ui: QuotaUiState, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f),
                 )
                 SummaryCell(
-                    label = stringResource(R.string.quota_summary_wallet),
-                    value = formatMoney(ui.totalWallet),
+                    label = stringResource(R.string.quota_summary_average),
+                    value = formatAverage(ui.totalAverage),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -372,7 +472,7 @@ private fun QuotaSummary(ui: QuotaUiState, modifier: Modifier = Modifier) {
                     ui.configuredCount,
                     ui.sites.size,
                 ),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -380,14 +480,25 @@ private fun QuotaSummary(ui: QuotaUiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SummaryCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun SummaryCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
-        Text(text = value, style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            color = if (highlighted) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            maxLines = 1,
+        )
     }
 }
 
@@ -400,20 +511,22 @@ private fun QuotaSiteCard(
 ) {
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    text = "#" + rank,
-                    style = MaterialTheme.typography.labelMedium,
+                    text = rank.toString(),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 7.dp),
                 )
-                Spacer(Modifier.size(8.dp))
+                Spacer(Modifier.size(9.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.providerNames.joinToString(" · ").ifBlank { item.host },
                         style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -423,31 +536,25 @@ private fun QuotaSiteCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
                     )
                 }
-                if (item.lowBalance) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = MaterialTheme.shapes.small,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.quota_low_balance),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
-                TextButton(onClick = onConfigure) {
-                    Text(stringResource(R.string.quota_configure))
+                IconButton(onClick = onConfigure, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = HugeIcons.Settings03,
+                        contentDescription = stringResource(R.string.quota_configure),
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
             if (!item.configured) {
                 Text(
-                    text = stringResource(R.string.quota_unconfigured),
+                    text = item.error ?: stringResource(R.string.quota_unconfigured),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (item.error != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else if (item.error != null) {
                 Text(
@@ -458,31 +565,48 @@ private fun QuotaSiteCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    MetricBlock(
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    SiteMetric(
                         label = stringResource(R.string.quota_site_balance_label),
                         value = formatMoney(item.wallet),
+                        valueStyle = MaterialTheme.typography.headlineSmall,
+                        color = if (item.lowBalance) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                        low = item.lowBalance,
                         modifier = Modifier.weight(1f),
                     )
-                    MetricBlock(
+                    SiteMetric(
                         label = stringResource(R.string.quota_site_spend_label),
                         value = formatMoney(item.periodSpend),
+                        valueStyle = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
-                    MetricBlock(
+                    SiteMetric(
                         label = stringResource(R.string.quota_site_calls_label),
                         value = formatCalls(item.periodCalls),
+                        valueStyle = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SiteMetric(
+                        label = stringResource(R.string.quota_site_avg_label),
+                        value = formatAverage(item.periodAverage),
+                        valueStyle = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Text(
                     text = stringResource(
-                        R.string.quota_site_all,
+                        R.string.quota_site_cumulative,
                         formatMoney(item.allSpend),
                         formatCalls(item.allCalls),
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
@@ -490,16 +614,40 @@ private fun QuotaSiteCard(
 }
 
 @Composable
-private fun MetricBlock(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun SiteMetric(
+    label: String,
+    value: String,
+    valueStyle: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    low: Boolean = false,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            if (low) {
+                Icon(
+                    imageVector = HugeIcons.AlertCircle,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 2.dp).size(10.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = stringResource(R.string.quota_site_low),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
+            style = valueStyle,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -624,3 +772,6 @@ private fun formatMoney(value: Double?): String =
 
 private fun formatCalls(value: Int?): String =
     value?.toString() ?: "—"
+
+private fun formatAverage(value: Double?): String =
+    value?.let { String.format(Locale.US, "%.3f", it) } ?: "—"

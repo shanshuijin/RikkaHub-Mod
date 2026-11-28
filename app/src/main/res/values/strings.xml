@@ -1634,6 +1634,17 @@
   <string name="quota_range_all">All</string>
   <string name="quota_metric_spend">Spend</string>
   <string name="quota_metric_calls">Calls</string>
+  <string name="quota_metric_average">Avg/call</string>
+  <string name="quota_ranking_sites_title">Sites</string>
+  <string name="quota_summary_today">Today\'s overview</string>
+  <string name="quota_summary_week">Last 7 days overview</string>
+  <string name="quota_summary_month">This month overview</string>
+  <string name="quota_summary_all">All-time overview</string>
+  <string name="quota_summary_currency">CNY</string>
+  <string name="quota_summary_average">Avg/call</string>
+  <string name="quota_site_avg_label">Avg/call</string>
+  <string name="quota_site_low">Low</string>
+  <string name="quota_page_note">Avg/call = spend in the selected range ÷ calls. Actual balances depend on each site\'s API.</string>
   <string name="quota_summary_spend">Spend</string>
   <string name="quota_summary_calls">Calls</string>
   <string name="quota_summary_wallet">Wallet</string>
@@ -1649,6 +1660,7 @@
   <string name="quota_site_spend">Spend %1$s</string>
   <string name="quota_site_calls">Calls %1$s</string>
   <string name="quota_site_all">All: %1$s · %2$s calls</string>
+  <string name="quota_site_cumulative">%1$s spent · %2$s calls</string>
   <string name="quota_login_title">Site account</string>
   <string name="quota_login_desc">Use one New API username and password for all sites; each site gets its own access token automatically.</string>
   <string name="quota_login_logged_in">Signed in as %1$s · sites connect automatically</string>

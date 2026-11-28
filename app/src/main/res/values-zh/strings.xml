@@ -1633,6 +1633,17 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quota_range_all">全部</string>
   <string name="quota_metric_spend">花费</string>
   <string name="quota_metric_calls">次数</string>
+  <string name="quota_metric_average">次均</string>
+  <string name="quota_ranking_sites_title">站点</string>
+  <string name="quota_summary_today">今日概览</string>
+  <string name="quota_summary_week">近 7 天概览</string>
+  <string name="quota_summary_month">本月概览</string>
+  <string name="quota_summary_all">全部概览</string>
+  <string name="quota_summary_currency">人民币</string>
+  <string name="quota_summary_average">次均花费</string>
+  <string name="quota_site_avg_label">次均花费</string>
+  <string name="quota_site_low">偏低</string>
+  <string name="quota_page_note">次均花费 = 所选范围花费 ÷ 调用次数。余额以各站点接口返回并换算后的口径为准。</string>
   <string name="quota_summary_spend">总花费</string>
   <string name="quota_summary_calls">总调用</string>
   <string name="quota_summary_wallet">总余额</string>
@@ -1648,6 +1659,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quota_site_spend">花费 %1$s</string>
   <string name="quota_site_calls">调用 %1$s</string>
   <string name="quota_site_all">全部：%1$s · %2$s 次</string>
+  <string name="quota_site_cumulative">累计花费 %1$s · 调用 %2$s 次</string>
   <string name="quota_login_title">站点账号</string>
   <string name="quota_login_desc">所有站点共用一套 New API 用户名和密码，登录一次后自动为每个站点获取访问令牌。</string>
   <string name="quota_login_logged_in">已登录 %1$s · 站点会自动接入</string>

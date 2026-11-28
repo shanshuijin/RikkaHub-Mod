@@ -33,7 +33,7 @@ enum class QuotaRange {
     }
 }
 
-enum class QuotaMetric { SPEND, CALLS }
+enum class QuotaMetric { SPEND, CALLS, AVERAGE }
 
 data class QuotaSiteItem(
     val origin: String,
@@ -45,6 +45,7 @@ data class QuotaSiteItem(
     val allCalls: Int? = null,
     val periodSpend: Double? = null,
     val periodCalls: Int? = null,
+    val periodAverage: Double? = null,
     val lowBalance: Boolean = false,
     val error: String? = null,
 )
@@ -56,6 +57,7 @@ data class QuotaUiState(
     val sites: List<QuotaSiteItem> = emptyList(),
     val totalSpend: Double? = null,
     val totalCalls: Int? = null,
+    val totalAverage: Double? = null,
     val totalWallet: Double? = null,
     val configuredCount: Int = 0,
     val loginUsername: String? = null,
@@ -267,6 +269,7 @@ class QuotaVM(
                             }
                             val rate = activeConfig.displayRate.takeIf { it > 0 } ?: 1.0
                             val balance = status.toDisplay(wallet.balanceRaw) * rate
+                            val periodSpend = status.toDisplay(period.spendRaw) * rate
                             QuotaSiteItem(
                                 origin = origin,
                                 host = hostOf(origin),
@@ -275,9 +278,10 @@ class QuotaVM(
                                 wallet = balance,
                                 allSpend = status.toDisplay(wallet.usedRaw) * rate,
                                 allCalls = wallet.requestCount,
-                                periodSpend = status.toDisplay(period.spendRaw) * rate,
+                                periodSpend = periodSpend,
                                 periodCalls = period.calls,
-                                lowBalance = status.displayType != "TOKENS" && balance < 0.1,
+                                periodAverage = if (period.calls > 0) periodSpend / period.calls else null,
+                                lowBalance = status.displayType != "TOKENS" && balance <= 0.1,
                             )
                         }.getOrElse { error ->
                             QuotaSiteItem(
@@ -300,6 +304,10 @@ class QuotaVM(
                 totalCalls = items.sumOf { it.periodCalls ?: 0 }.takeIf {
                     items.any { site -> site.periodCalls != null }
                 },
+                totalAverage = sumSpend(items)?.let { spend ->
+                    val calls = items.sumOf { it.periodCalls ?: 0 }
+                    if (calls > 0) spend / calls else null
+                },
                 totalWallet = items.mapNotNull { it.wallet }.sum().takeIf {
                     items.any { site -> site.wallet != null }
                 },
@@ -316,6 +324,7 @@ class QuotaVM(
         val byValue = when (metric) {
             QuotaMetric.SPEND -> compareByDescending<QuotaSiteItem> { it.periodSpend ?: -1.0 }
             QuotaMetric.CALLS -> compareByDescending<QuotaSiteItem> { it.periodCalls ?: -1 }
+            QuotaMetric.AVERAGE -> compareByDescending<QuotaSiteItem> { it.periodAverage ?: -1.0 }
         }
         return items.sortedWith(compareBy<QuotaSiteItem> { !it.configured || it.error != null }.then(byValue))
     }
