@@ -1660,6 +1660,7 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
   <string name="quota_site_calls">调用 %1$s</string>
   <string name="quota_site_all">全部：%1$s · %2$s 次</string>
   <string name="quota_site_cumulative">累计花费 %1$s · 调用 %2$s 次</string>
+  <string name="quota_site_open_failed">没有可用的浏览器</string>
   <string name="quota_login_title">站点账号</string>
   <string name="quota_login_desc">所有站点共用一套 New API 用户名和密码，登录一次后自动为每个站点获取访问令牌。</string>
   <string name="quota_login_logged_in">已登录 %1$s · 站点会自动接入</string>

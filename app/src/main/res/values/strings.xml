@@ -1661,6 +1661,7 @@
   <string name="quota_site_calls">Calls %1$s</string>
   <string name="quota_site_all">All: %1$s · %2$s calls</string>
   <string name="quota_site_cumulative">%1$s spent · %2$s calls</string>
+  <string name="quota_site_open_failed">No browser available</string>
   <string name="quota_login_title">Site account</string>
   <string name="quota_login_desc">Use one New API username and password for all sites; each site gets its own access token automatically.</string>
   <string name="quota_login_logged_in">Signed in as %1$s · sites connect automatically</string>

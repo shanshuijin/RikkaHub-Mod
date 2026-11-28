@@ -1,5 +1,11 @@
 package me.rerere.rikkahub.ui.pages.quota
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AlertCircle
 import me.rerere.hugeicons.stroke.ArrowDown01
+import me.rerere.hugeicons.stroke.Link01
 import me.rerere.hugeicons.stroke.Refresh01
 import me.rerere.hugeicons.stroke.Settings03
 import me.rerere.hugeicons.stroke.UserCircle
@@ -61,6 +69,7 @@ import java.util.Locale
 @Composable
 fun QuotaPage(vm: QuotaVM = koinViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by remember { mutableStateOf<QuotaSiteItem?>(null) }
     var loginDialog by remember { mutableStateOf(false) }
@@ -141,6 +150,7 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                         rank = index + 1,
                         item = item,
                         onConfigure = { editing = item },
+                        onOpenSite = { openQuotaSite(context, item.origin) },
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
@@ -507,6 +517,7 @@ private fun QuotaSiteCard(
     rank: Int,
     item: QuotaSiteItem,
     onConfigure: () -> Unit,
+    onOpenSite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
@@ -522,7 +533,11 @@ private fun QuotaSiteCard(
                     modifier = Modifier.padding(top = 7.dp),
                 )
                 Spacer(Modifier.size(9.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onOpenSite),
+                ) {
                     Text(
                         text = item.providerNames.joinToString(" · ").ifBlank { item.host },
                         style = MaterialTheme.typography.titleLarge,
@@ -530,14 +545,25 @@ private fun QuotaSiteCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text = item.host,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 1.dp),
-                    )
+                    ) {
+                        Text(
+                            text = item.host,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Icon(
+                            imageVector = HugeIcons.Link01,
+                            contentDescription = null,
+                            modifier = Modifier.padding(start = 4.dp).size(11.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 IconButton(onClick = onConfigure, modifier = Modifier.size(36.dp)) {
                     Icon(
@@ -765,6 +791,22 @@ private fun SiteConfigDialog(
             }
         },
     )
+}
+
+private fun openQuotaSite(context: Context, origin: String) {
+    val url = origin.trim().trimEnd('/') + "/"
+    if (!url.startsWith("http://") && !url.startsWith("https://")) return
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    if (context !is Activity) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(
+            context,
+            context.getString(R.string.quota_site_open_failed),
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
 }
 
 private fun formatMoney(value: Double?): String =
