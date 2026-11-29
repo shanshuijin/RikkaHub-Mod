@@ -6,7 +6,9 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -76,8 +80,8 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
-import com.skydoves.cloudy.rememberSky
-import com.skydoves.cloudy.sky
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -575,7 +579,7 @@ private fun deleteCustomChatFontInternal(context: Context, relativePath: String)
 
 @Composable
 private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Modifier) {
-    val sky = rememberSky()
+    val hazeState = rememberHazeState()
     var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
     val shape = RoundedCornerShape(26.dp)
     val bubbleColor = MaterialTheme.colorScheme.primaryContainer
@@ -587,17 +591,39 @@ private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Mod
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.tertiaryContainer,
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                .hazeSource(hazeState),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.tertiaryContainer,
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
                         )
-                    )
+                    ),
+            )
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f),
+                    radius = size.minDimension * 0.22f,
+                    center = Offset(size.width * 0.24f, size.height * 0.36f),
                 )
-                .sky(sky),
-        )
+                drawCircle(
+                    color = Color(0xFFF08A5D).copy(alpha = 0.55f),
+                    radius = size.minDimension * 0.18f,
+                    center = Offset(size.width * 0.78f, size.height * 0.62f),
+                )
+                drawCircle(
+                    color = Color(0xFF5D8BF4).copy(alpha = 0.4f),
+                    radius = size.minDimension * 0.12f,
+                    center = Offset(size.width * 0.55f, size.height * 0.25f),
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -612,7 +638,7 @@ private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Mod
                     .then(
                         if (bubbleSize.width > 0 && bubbleSize.height > 0) {
                             Modifier.liquidGlassBubble(
-                                sky = sky,
+                                hazeState = hazeState,
                                 size = bubbleSize,
                                 shape = shape,
                                 cornerRadius = 26.dp,
@@ -622,6 +648,15 @@ private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Mod
                         } else {
                             Modifier.background(bubbleColor)
                         }
+                    ),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.55f),
+                        shape = shape,
                     ),
             )
             Text(

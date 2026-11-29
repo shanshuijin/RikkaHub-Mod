@@ -1,8 +1,10 @@
 package me.rerere.rikkahub.ui.components.message
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -13,38 +15,43 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.LiquidGlassDefaults
 import com.skydoves.cloudy.LiquidGlassGlow
-import com.skydoves.cloudy.Sky
-import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.liquidGlass
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import me.rerere.rikkahub.data.datastore.DisplaySetting
 
-/** ChatPage 提供的背景快照；只在开启液态玻璃气泡时存在。 */
-val LocalCloudySky = staticCompositionLocalOf<Sky?> { null }
+/** ChatPage 提供的聊天背景采样状态。 */
+val LocalLiquidGlassHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
- * 把 Cloudy 的“背景采样 -> 边缘折射”组合成一个气泡背景层。
+ * 气泡背景：Haze 负责按气泡位置实时采样背后背景，Cloudy 只负责边缘折射/色散/高光。
  *
- * 调用方需要把这个 Modifier 放在一个 matchParentSize 的透明 Box 上，
- * 文字内容画在它上面，这样折射只作用于背景，不会把文字一起扭曲。
+ * Haze 的采样是按节点全局位置计算的，所以滚动时不会出现“固定截一块背景”的残影；
+ * Cloudy 的 liquidGlass 作用在这层已经模糊的背景上，文字则画在它上面。
  */
 @Composable
 fun Modifier.liquidGlassBubble(
-    sky: Sky?,
+    hazeState: HazeState?,
     size: IntSize,
     shape: Shape,
     cornerRadius: Dp,
     tint: Color,
     setting: DisplaySetting,
 ): Modifier {
-    if (sky == null || size.width <= 0 || size.height <= 0) return this
+    if (hazeState == null || size.width <= 0 || size.height <= 0) return this
     val density = LocalDensity.current
-    val blurRadius = with(density) { setting.liquidGlassBlurRadius.dp.roundToPx() }
+    val blurRadius = setting.liquidGlassBlurRadius.dp
     val cornerPx = with(density) { cornerRadius.toPx() }
+    val blurStyle = remember(blurRadius) {
+        HazeBlurStyle { blurRadius(blurRadius) }
+    }
     return this
-        .cloudy(
-            sky = sky,
-            radius = blurRadius,
-            shape = shape,
+        .clip(shape)
+        .hazeBlur(
+            input = HazeInput.Sources(hazeState),
+            style = blurStyle,
         )
         .liquidGlass(
             lensCenter = Offset(size.width / 2f, size.height / 2f),

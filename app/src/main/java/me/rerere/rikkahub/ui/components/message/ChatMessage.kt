@@ -601,9 +601,9 @@ private fun ChatMessageBubble(
         RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
     }
     val displaySetting = LocalSettings.current.displaySetting
-    val cloudySky = LocalCloudySky.current
+    val hazeState = LocalLiquidGlassHazeState.current
     var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
-    val glassEnabled = displaySetting.enableLiquidGlassBubble && cloudySky != null
+    val glassEnabled = displaySetting.enableLiquidGlassBubble && hazeState != null
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
@@ -623,7 +623,7 @@ private fun ChatMessageBubble(
                 .then(
                     if (glassEnabled && bubbleSize.width > 0 && bubbleSize.height > 0) {
                         Modifier.liquidGlassBubble(
-                            sky = cloudySky,
+                            hazeState = hazeState,
                             size = bubbleSize,
                             shape = shape,
                             cornerRadius = BubbleCorner,

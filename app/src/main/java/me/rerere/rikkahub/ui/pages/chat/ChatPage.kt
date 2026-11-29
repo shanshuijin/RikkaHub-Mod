@@ -60,8 +60,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.components.RikkaConfirmDialog
 import me.rerere.ui.toast.ToastType
-import com.skydoves.cloudy.rememberSky
-import com.skydoves.cloudy.sky
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -91,7 +89,7 @@ import me.rerere.rikkahub.service.SessionActivity
 import me.rerere.rikkahub.ui.components.ai.BackgroundTasksSheet
 import me.rerere.rikkahub.ui.components.ai.ChatAttachmentPickerActions
 import me.rerere.rikkahub.ui.components.ai.ChatInput
-import me.rerere.rikkahub.ui.components.message.LocalCloudySky
+import me.rerere.rikkahub.ui.components.message.LocalLiquidGlassHazeState
 import me.rerere.rikkahub.ui.components.ai.ChatTopBarCapsule
 import me.rerere.rikkahub.ui.components.ai.FilesPicker
 import me.rerere.rikkahub.ui.components.ai.SearchMode
@@ -313,8 +311,6 @@ private fun ChatPageContent(
     val selectionState = rememberChatSelectionState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val hazeState = rememberHazeState()
-    val cloudySky = rememberSky()
-    val liquidGlassBubbles = setting.displaySetting.enableLiquidGlassBubble
     var showFilesSheet by remember { mutableStateOf(false) }
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
         inputState = inputState,
@@ -356,12 +352,7 @@ private fun ChatPageContent(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier.fillMaxSize()
     ) {
-        AssistantBackground(
-            setting = setting,
-            modifier = Modifier
-                .hazeSource(hazeState)
-                .then(if (liquidGlassBubbles) Modifier.sky(cloudySky) else Modifier),
-        )
+        AssistantBackground(setting = setting, modifier = Modifier.hazeSource(hazeState))
         Scaffold(
             topBar = {
                 TopBar(
@@ -464,7 +455,7 @@ private fun ChatPageContent(
             containerColor = Color.Transparent,
         ) { innerPadding ->
             CompositionLocalProvider(
-                LocalCloudySky provides cloudySky.takeIf { liquidGlassBubbles },
+                LocalLiquidGlassHazeState provides hazeState,
             ) {
                 ChatList(
                 innerPadding = innerPadding,
