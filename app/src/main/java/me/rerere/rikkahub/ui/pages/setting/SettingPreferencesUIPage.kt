@@ -69,7 +69,7 @@ import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.message.liquidGlassBubble
+import me.rerere.rikkahub.ui.components.message.LiquidGlassBubbleBackground
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
 import me.rerere.rikkahub.ui.components.ui.CardGroupScope
@@ -80,8 +80,8 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -579,8 +579,7 @@ private fun deleteCustomChatFontInternal(context: Context, relativePath: String)
 
 @Composable
 private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Modifier) {
-    val hazeState = rememberHazeState()
-    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
+    val backdrop = rememberLayerBackdrop()
     val shape = RoundedCornerShape(26.dp)
     val bubbleColor = MaterialTheme.colorScheme.primaryContainer
     Box(
@@ -591,7 +590,7 @@ private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Mod
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .hazeSource(hazeState),
+                .layerBackdrop(backdrop),
         ) {
             Box(
                 modifier = Modifier
@@ -629,26 +628,14 @@ private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Mod
                 .align(Alignment.Center)
                 .fillMaxWidth(0.7f)
                 .height(64.dp)
-                .onSizeChanged { bubbleSize = it }
                 .clip(shape),
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .then(
-                        if (bubbleSize.width > 0 && bubbleSize.height > 0) {
-                            Modifier.liquidGlassBubble(
-                                hazeState = hazeState,
-                                size = bubbleSize,
-                                shape = shape,
-                                cornerRadius = 26.dp,
-                                tint = bubbleColor.copy(alpha = setting.liquidGlassTintAlpha),
-                                setting = setting,
-                            )
-                        } else {
-                            Modifier.background(bubbleColor)
-                        }
-                    ),
+            LiquidGlassBubbleBackground(
+                backdrop = backdrop,
+                shape = shape,
+                tint = bubbleColor.copy(alpha = setting.liquidGlassTintAlpha),
+                setting = setting,
+                modifier = Modifier.matchParentSize(),
             )
             Box(
                 modifier = Modifier

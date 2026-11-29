@@ -1156,7 +1156,7 @@
   <string name="setting_display_page_bubble_opacity_title">Bubble Opacity</string>
   <string name="setting_display_page_liquid_glass_title">Liquid glass bubbles</string>
   <string name="setting_display_page_liquid_glass_preview">Liquid glass</string>
-  <string name="setting_display_page_liquid_glass_desc">Cloudy edge refraction. Full effect on Android 13+, tonal fallback below.</string>
+  <string name="setting_display_page_liquid_glass_desc">AndroidLiquidGlass backdrop refraction. Full effect on Android 13+.</string>
   <string name="setting_display_page_liquid_glass_refraction">Refraction</string>
   <string name="setting_display_page_liquid_glass_curve">Curvature</string>
   <string name="setting_display_page_liquid_glass_dispersion">Dispersion</string>

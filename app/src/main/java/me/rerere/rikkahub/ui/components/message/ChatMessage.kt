@@ -601,14 +601,12 @@ private fun ChatMessageBubble(
         RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
     }
     val displaySetting = LocalSettings.current.displaySetting
-    val hazeState = LocalLiquidGlassHazeState.current
-    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
-    val glassEnabled = displaySetting.enableLiquidGlassBubble && hazeState != null
+    val backdrop = LocalLayerBackdrop.current
+    val glassEnabled = displaySetting.enableLiquidGlassBubble && backdrop != null
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
             .clipDrawing(shape)
-            .onSizeChanged { bubbleSize = it }
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
@@ -617,24 +615,17 @@ private fun ChatMessageBubble(
                 },
             ),
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .then(
-                    if (glassEnabled && bubbleSize.width > 0 && bubbleSize.height > 0) {
-                        Modifier.liquidGlassBubble(
-                            hazeState = hazeState,
-                            size = bubbleSize,
-                            shape = shape,
-                            cornerRadius = BubbleCorner,
-                            tint = color.copy(alpha = displaySetting.liquidGlassTintAlpha),
-                            setting = displaySetting,
-                        )
-                    } else {
-                        Modifier.background(color)
-                    }
-                ),
-        )
+        if (glassEnabled) {
+            LiquidGlassBubbleBackground(
+                backdrop = backdrop,
+                shape = shape,
+                tint = color.copy(alpha = displaySetting.liquidGlassTintAlpha),
+                setting = displaySetting,
+                modifier = Modifier.matchParentSize(),
+            )
+        } else {
+            Box(modifier = Modifier.matchParentSize().background(color))
+        }
         // MarkdownBlock 自带 4dp 的水平内边距
         Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
