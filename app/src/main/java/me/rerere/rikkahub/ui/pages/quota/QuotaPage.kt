@@ -761,10 +761,12 @@ private fun SiteConfigDialog(
             }
         },
         confirmButton = {
-            val canSave = (siteUsername.isNotBlank() && sitePassword.isNotBlank()) ||
-                (userId.isNotBlank() && (token.isNotBlank() || existing != null))
+            val hasSavedSitePassword = !existing?.password.isNullOrBlank()
+            val siteLoginReady = siteUsername.isNotBlank() &&
+                (sitePassword.isNotBlank() || hasSavedSitePassword)
+            val tokenLoginReady = userId.isNotBlank() && (token.isNotBlank() || existing != null)
             TextButton(
-                enabled = canSave,
+                enabled = siteLoginReady || tokenLoginReady,
                 onClick = {
                     onSave(
                         token,

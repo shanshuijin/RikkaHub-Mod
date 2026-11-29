@@ -142,26 +142,32 @@ class QuotaVM(
             val existing = configs[origin]
             val siteUser = username?.trim().orEmpty()
             val sitePass = password.orEmpty()
+            val effectivePass = sitePass.ifBlank { existing?.password.orEmpty() }
             val rate = displayRate?.takeIf { it > 0 } ?: existing?.displayRate ?: 1.0
-            if (siteUser.isNotBlank() && sitePass.isNotBlank()) {
+            val siteLoginChanged = siteUser != existing?.username.orEmpty() || sitePass.isNotBlank()
+            val needSiteLogin = siteUser.isNotBlank() && effectivePass.isNotBlank() &&
+                (existing == null || siteLoginChanged || existing.accessToken.isBlank())
+            if (needSiteLogin) {
                 // 该站单独账号：清掉旧 token，交给 reload 用这组账号重新登录
-                configStore.save(QuotaSiteConfig(origin, "", "", 0, siteUser, sitePass, rate))
+                val newConfig = QuotaSiteConfig(origin, "", "", 0, siteUser, effectivePass, rate)
+                configStore.save(newConfig)
+                configs = configs + (origin to newConfig)
             } else {
                 val token = accessToken.trim().ifBlank { existing?.accessToken.orEmpty() }
                 val user = userId.trim().ifBlank { existing?.userId.orEmpty() }
                 if (token.isBlank() || user.isBlank()) return@launch
                 val keepUser = siteUser.ifBlank { existing?.username.orEmpty() }.ifBlank { null }
-                val keepPass = sitePass.ifBlank { existing?.password.orEmpty() }.ifBlank { null }
-                configStore.save(
-                    QuotaSiteConfig(
-                        origin = origin,
-                        accessToken = token,
-                        userId = user,
-                        username = keepUser,
-                        password = keepPass,
-                        displayRate = rate,
-                    )
+                val keepPass = effectivePass.ifBlank { null }
+                val newConfig = QuotaSiteConfig(
+                    origin = origin,
+                    accessToken = token,
+                    userId = user,
+                    username = keepUser,
+                    password = keepPass,
+                    displayRate = rate,
                 )
+                configStore.save(newConfig)
+                configs = configs + (origin to newConfig)
             }
             statusCache.remove(origin)
             walletCache.remove(origin)
