@@ -3,16 +3,21 @@ package me.rerere.rikkahub.ui.pages.setting
 import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,16 +37,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.ui.toast.ToastType
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,8 +65,10 @@ import me.rerere.rikkahub.data.datastore.DisplaySetting
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FileUtils
 import me.rerere.rikkahub.ui.components.nav.BackButton
+import me.rerere.rikkahub.ui.components.message.liquidGlassBubble
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupScope
 import me.rerere.rikkahub.ui.components.ui.CardGroupValue
 import me.rerere.rikkahub.ui.components.ui.ConnectedChoiceButtons
 import me.rerere.rikkahub.ui.components.ui.switchItem
@@ -64,6 +76,8 @@ import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.rememberChatFontFamily
 import me.rerere.rikkahub.utils.plus
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -167,6 +181,91 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                             valueRange = 0.1f..1.0f,
                             steps = 8,
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            item {
+                CardGroup(
+                    title = { Text(stringResource(R.string.setting_display_page_liquid_glass_title)) },
+                ) {
+                    switchItem(
+                        checked = displaySetting.enableLiquidGlassBubble,
+                        onCheckedChange = {
+                            updateDisplaySetting(displaySetting.copy(enableLiquidGlassBubble = it))
+                        },
+                        supportingContent = { Text(stringResource(R.string.setting_display_page_liquid_glass_desc)) },
+                        headlineContent = { Text(stringResource(R.string.setting_display_page_liquid_glass_title)) },
+                    )
+                    if (displaySetting.enableLiquidGlassBubble) {
+                        formItem {
+                            LiquidGlassPreview(
+                                setting = displaySetting,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_refraction,
+                            value = displaySetting.liquidGlassRefraction,
+                            range = 0f..0.8f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassRefraction = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_curve,
+                            value = displaySetting.liquidGlassCurve,
+                            range = 0f..0.8f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassCurve = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_dispersion,
+                            value = displaySetting.liquidGlassDispersion,
+                            range = 0f..0.4f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassDispersion = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_edge,
+                            value = displaySetting.liquidGlassEdge,
+                            range = 0f..0.6f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassEdge = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_saturation,
+                            value = displaySetting.liquidGlassSaturation,
+                            range = 0.5f..1.5f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassSaturation = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_contrast,
+                            value = displaySetting.liquidGlassContrast,
+                            range = 0.5f..1.5f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassContrast = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_blur,
+                            value = displaySetting.liquidGlassBlurRadius,
+                            range = 0f..30f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassBlurRadius = it)) },
+                            format = { String.format(Locale.US, "%.0f dp", it) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_glow,
+                            value = displaySetting.liquidGlassGlowIntensity,
+                            range = 0f..1f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassGlowIntensity = it)) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_glow_focus,
+                            value = displaySetting.liquidGlassGlowSharpness,
+                            range = 1f..30f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassGlowSharpness = it)) },
+                            format = { String.format(Locale.US, "%.0f", it) },
+                        )
+                        LiquidGlassSlider(
+                            titleRes = R.string.setting_display_page_liquid_glass_tint,
+                            value = displaySetting.liquidGlassTintAlpha,
+                            range = 0f..0.35f,
+                            onChange = { updateDisplaySetting(displaySetting.copy(liquidGlassTintAlpha = it)) },
                         )
                     }
                 }
@@ -470,5 +569,87 @@ private fun deleteCustomChatFontInternal(context: Context, relativePath: String)
     val fontFile = runCatching { File(filesDir, relativePath).canonicalFile }.getOrNull() ?: return
     if (fontFile.path.startsWith("${filesDir.path}${File.separator}")) {
         fontFile.delete()
+    }
+}
+
+
+@Composable
+private fun LiquidGlassPreview(setting: DisplaySetting, modifier: Modifier = Modifier) {
+    val sky = rememberSky()
+    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
+    val shape = RoundedCornerShape(26.dp)
+    val bubbleColor = MaterialTheme.colorScheme.primaryContainer
+    Box(
+        modifier = modifier
+            .height(150.dp)
+            .clip(RoundedCornerShape(24.dp)),
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                    )
+                )
+                .sky(sky),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth(0.7f)
+                .height(64.dp)
+                .onSizeChanged { bubbleSize = it }
+                .clip(shape),
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        if (bubbleSize.width > 0 && bubbleSize.height > 0) {
+                            Modifier.liquidGlassBubble(
+                                sky = sky,
+                                size = bubbleSize,
+                                shape = shape,
+                                cornerRadius = 26.dp,
+                                tint = bubbleColor.copy(alpha = setting.liquidGlassTintAlpha),
+                                setting = setting,
+                            )
+                        } else {
+                            Modifier.background(bubbleColor)
+                        }
+                    ),
+            )
+            Text(
+                text = stringResource(R.string.setting_display_page_liquid_glass_preview),
+                modifier = Modifier.align(Alignment.Center),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+private fun CardGroupScope.LiquidGlassSlider(
+    @StringRes titleRes: Int,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    format: (Float) -> String = { String.format(Locale.US, "%.2f", it) },
+) {
+    formItem(
+        headlineContent = { Text(stringResource(titleRes)) },
+        trailingContent = { CardGroupValue(format(value)) },
+    ) {
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

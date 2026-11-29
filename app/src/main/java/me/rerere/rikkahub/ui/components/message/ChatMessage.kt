@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -55,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAll
@@ -598,22 +600,45 @@ private fun ChatMessageBubble(
     } else {
         RoundedCornerShape(topStart = BubbleTailCorner, topEnd = corner, bottomEnd = corner, bottomStart = corner)
     }
+    val displaySetting = LocalSettings.current.displaySetting
+    val cloudySky = LocalCloudySky.current
+    var bubbleSize by remember { mutableStateOf(IntSize.Zero) }
+    val glassEnabled = displaySetting.enableLiquidGlassBubble && cloudySky != null
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
             .clipDrawing(shape)
-            .background(color)
+            .onSizeChanged { bubbleSize = it }
             .then(
                 if (onClick != null) {
                     Modifier.clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
                 } else {
                     Modifier
                 },
-            )
-            // MarkdownBlock 自带 4dp 的水平内边距
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            ),
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (glassEnabled && bubbleSize.width > 0 && bubbleSize.height > 0) {
+                        Modifier.liquidGlassBubble(
+                            sky = cloudySky,
+                            size = bubbleSize,
+                            shape = shape,
+                            cornerRadius = BubbleCorner,
+                            tint = color.copy(alpha = displaySetting.liquidGlassTintAlpha),
+                            setting = displaySetting,
+                        )
+                    } else {
+                        Modifier.background(color)
+                    }
+                ),
+        )
+        // MarkdownBlock 自带 4dp 的水平内边距
+        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+        }
     }
 }
 
