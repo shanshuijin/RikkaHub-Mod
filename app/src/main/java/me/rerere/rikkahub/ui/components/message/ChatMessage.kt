@@ -62,6 +62,9 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.serialization.json.jsonArray
@@ -602,7 +605,10 @@ private fun ChatMessageBubble(
     }
     val displaySetting = LocalSettings.current.displaySetting
     val backdrop = LocalLayerBackdrop.current
-    val glassEnabled = displaySetting.enableLiquidGlassBubble && backdrop != null
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val glassEnabled = displaySetting.enableLiquidGlassBubble &&
+        backdrop != null &&
+        lifecycleState == Lifecycle.State.RESUMED
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier

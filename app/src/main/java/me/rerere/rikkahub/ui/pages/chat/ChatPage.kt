@@ -314,6 +314,8 @@ private fun ChatPageContent(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val hazeState = rememberHazeState()
     val layerBackdrop = rememberLayerBackdrop()
+    val glassActive = drawerState.currentValue == DrawerValue.Closed &&
+        drawerState.targetValue == DrawerValue.Closed
     var showFilesSheet by remember { mutableStateOf(false) }
     val attachmentPickerActions = rememberChatAttachmentPickerActions(
         inputState = inputState,
@@ -359,7 +361,7 @@ private fun ChatPageContent(
             setting = setting,
             modifier = Modifier
                 .hazeSource(hazeState)
-                .layerBackdrop(layerBackdrop),
+                .then(if (glassActive) Modifier.layerBackdrop(layerBackdrop) else Modifier),
         )
         Scaffold(
             topBar = {
@@ -463,7 +465,7 @@ private fun ChatPageContent(
             containerColor = Color.Transparent,
         ) { innerPadding ->
             CompositionLocalProvider(
-                LocalLayerBackdrop provides layerBackdrop,
+                LocalLayerBackdrop provides layerBackdrop.takeIf { glassActive },
             ) {
                 ChatList(
                 innerPadding = innerPadding,
