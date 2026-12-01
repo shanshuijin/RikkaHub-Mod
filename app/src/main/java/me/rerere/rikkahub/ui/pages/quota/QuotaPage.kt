@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AlertCircle
 import me.rerere.hugeicons.stroke.ArrowDown01
@@ -118,6 +122,14 @@ fun QuotaPage(vm: QuotaVM = koinViewModel()) {
                     ui = ui,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
+            }
+            if (ui.range == QuotaRange.WEEK && ui.daily.isNotEmpty()) {
+                item {
+                    QuotaWeeklyUsage(
+                        ui = ui,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                }
             }
             item {
                 QuotaRankingHeader(
@@ -425,6 +437,145 @@ private fun QuotaSortButton(label: String, selected: Boolean, onClick: () -> Uni
             )
         }
     }
+}
+
+@Composable
+private fun QuotaWeeklyUsage(ui: QuotaUiState, modifier: Modifier = Modifier) {
+    val today = remember { LocalDate.now() }
+    var selectedDate by remember(ui.range) { mutableStateOf(today.minusDays(1)) }
+    val days = ui.daily
+    if (days.isEmpty()) return
+    val selected = days.firstOrNull { it.date == selectedDate } ?: days.last()
+    val maxValue = days.maxOfOrNull { metricValue(it, ui.metric) }?.coerceAtLeast(0.000001) ?: 0.000001
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("M/d") }
+
+    @Composable
+    fun dayLabel(day: QuotaDailyItem): String = when (day.date) {
+        today -> stringResource(R.string.quota_week_today)
+        today.minusDays(1) -> stringResource(R.string.quota_week_yesterday)
+        else -> day.date.format(dateFormatter)
+    }
+
+    val siteRows = ui.sites.map { site ->
+        Triple(site, site.dailySpend[selected.date] ?: 0.0, site.dailyCalls[selected.date] ?: 0)
+    }.filter { it.second > 0.0 || it.third > 0 }
+        .sortedWith(
+            when (ui.metric) {
+                QuotaMetric.SPEND -> compareByDescending { it.second }
+                QuotaMetric.CALLS -> compareByDescending { it.third }
+                QuotaMetric.AVERAGE -> compareByDescending {
+                    if (it.third > 0) it.second / it.third else 0.0
+                }
+            }
+        )
+
+    Card(modifier = modifier.fillMaxWidth(), colors = CustomColors.cardColorsOnSurfaceContainer) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.quota_week_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = selected.date.format(dateFormatter),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(132.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                days.forEach { day ->
+                    val fraction = (metricValue(day, ui.metric) / maxValue).coerceIn(0.0, 1.0).toFloat()
+                    val isSelected = day.date == selected.date
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { selectedDate = day.date },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .fillMaxHeight(if (fraction <= 0f) 0.02f else fraction)
+                                    .background(
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp),
+                                    ),
+                            )
+                        }
+                        Text(
+                            text = dayLabel(day),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Text(
+                text = stringResource(
+                    R.string.quota_week_selected,
+                    dayLabel(selected),
+                    formatMoney(selected.spend),
+                    formatCalls(selected.calls),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(R.string.quota_week_by_site),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (siteRows.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.quota_week_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                siteRows.take(6).forEach { (site, spend, calls) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = site.providerNames.joinToString(" · ").ifBlank { site.host },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.quota_week_site_row,
+                                formatMoney(spend),
+                                formatCalls(calls),
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun metricValue(day: QuotaDailyItem, metric: QuotaMetric): Double = when (metric) {
+    QuotaMetric.SPEND -> day.spend
+    QuotaMetric.CALLS -> day.calls.toDouble()
+    QuotaMetric.AVERAGE -> day.average ?: 0.0
 }
 
 @Composable

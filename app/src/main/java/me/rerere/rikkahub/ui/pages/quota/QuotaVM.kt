@@ -46,9 +46,19 @@ data class QuotaSiteItem(
     val periodSpend: Double? = null,
     val periodCalls: Int? = null,
     val periodAverage: Double? = null,
+    val dailySpend: Map<LocalDate, Double> = emptyMap(),
+    val dailyCalls: Map<LocalDate, Int> = emptyMap(),
     val lowBalance: Boolean = false,
     val error: String? = null,
 )
+
+data class QuotaDailyItem(
+    val date: LocalDate,
+    val spend: Double,
+    val calls: Int,
+) {
+    val average: Double? get() = if (calls > 0) spend / calls else null
+}
 
 data class QuotaUiState(
     val loading: Boolean = true,
@@ -59,6 +69,7 @@ data class QuotaUiState(
     val totalCalls: Int? = null,
     val totalAverage: Double? = null,
     val totalWallet: Double? = null,
+    val daily: List<QuotaDailyItem> = emptyList(),
     val configuredCount: Int = 0,
     val loginUsername: String? = null,
 )
@@ -92,6 +103,7 @@ class QuotaVM(
             totalSpend = null,
             totalCalls = null,
             totalWallet = null,
+            daily = emptyList(),
         )
         if (!QuotaMemoryCache.isFresh(range)) reload()
     }
@@ -276,6 +288,8 @@ class QuotaVM(
                             val rate = activeConfig.displayRate.takeIf { it > 0 } ?: 1.0
                             val balance = status.toDisplay(wallet.balanceRaw) * rate
                             val periodSpend = status.toDisplay(period.spendRaw) * rate
+                            val dailySpend = period.daily.associate { it.date to status.toDisplay(it.spendRaw) * rate }
+                            val dailyCalls = period.daily.associate { it.date to it.calls }
                             QuotaSiteItem(
                                 origin = origin,
                                 host = hostOf(origin),
@@ -287,6 +301,8 @@ class QuotaVM(
                                 periodSpend = periodSpend,
                                 periodCalls = period.calls,
                                 periodAverage = if (period.calls > 0) periodSpend / period.calls else null,
+                                dailySpend = dailySpend,
+                                dailyCalls = dailyCalls,
                                 lowBalance = status.displayType != "TOKENS" && balance <= 0.1,
                             )
                         }.getOrElse { error ->
@@ -303,6 +319,20 @@ class QuotaVM(
             }
 
             configs = workingConfigs
+            val daily = if (range == QuotaRange.WEEK && startDate != null) {
+                generateSequence(startDate) { it.plusDays(1) }
+                    .takeWhile { !it.isAfter(today) }
+                    .map { date ->
+                        QuotaDailyItem(
+                            date = date,
+                            spend = items.sumOf { site -> site.dailySpend[date] ?: 0.0 },
+                            calls = items.sumOf { site -> site.dailyCalls[date] ?: 0 },
+                        )
+                    }
+                    .toList()
+            } else {
+                emptyList()
+            }
             val state = _ui.value.copy(
                 loading = false,
                 sites = sort(items, _ui.value.metric),
@@ -317,6 +347,7 @@ class QuotaVM(
                 totalWallet = items.mapNotNull { it.wallet }.sum().takeIf {
                     items.any { site -> site.wallet != null }
                 },
+                daily = daily,
                 configuredCount = items.count { it.configured },
                 loginUsername = credential?.username,
             )

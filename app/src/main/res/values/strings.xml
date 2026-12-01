@@ -2019,4 +2019,11 @@
 <string name="stats_page_models_on_date">Models on %1$s</string>
 <string name="stats_page_unknown_provider">Unknown provider</string>
 <string name="stats_page_today_requests">Today\'s AI requests</string>
+  <string name="quota_week_title">7-day usage</string>
+  <string name="quota_week_today">Today</string>
+  <string name="quota_week_yesterday">Yesterday</string>
+  <string name="quota_week_selected">%1$s · spend %2$s · calls %3$s</string>
+  <string name="quota_week_by_site">Site usage that day</string>
+  <string name="quota_week_empty">No usage on this day</string>
+  <string name="quota_week_site_row">spend %1$s · calls %2$s</string>
 </resources>

@@ -2021,4 +2021,11 @@ mDNS 地址：使用 .local 主机名，同一网络中的其他设备可通过�
 <string name="stats_page_models_on_date">%1$s · 按模型</string>
 <string name="stats_page_unknown_provider">未知中转站</string>
 <string name="stats_page_today_requests">今日 AI 请求</string>
+  <string name="quota_week_title">近 7 天每日用量</string>
+  <string name="quota_week_today">今天</string>
+  <string name="quota_week_yesterday">昨天</string>
+  <string name="quota_week_selected">%1$s · 花费 %2$s · 调用 %3$s</string>
+  <string name="quota_week_by_site">当天站点用量</string>
+  <string name="quota_week_empty">这一天没有用量</string>
+  <string name="quota_week_site_row">花费 %1$s · 调用 %2$s</string>
 </resources>

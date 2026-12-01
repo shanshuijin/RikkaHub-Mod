@@ -18,6 +18,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 /**
@@ -113,13 +116,32 @@ class NewApiQuotaClient(client: OkHttpClient) {
             var quota = 0.0
             var calls = 0
             var tokens = 0L
+            val daily = mutableMapOf<LocalDate, Triple<Double, Int, Long>>()
+            val zone = ZoneId.systemDefault()
             rows.forEach { row ->
                 val obj = row as? JsonObject ?: return@forEach
-                quota += obj.amount("quota") ?: 0.0
-                calls += obj["count"]?.jsonPrimitive?.intOrNull ?: 0
-                tokens += obj["token_used"]?.jsonPrimitive?.intOrNull?.toLong() ?: 0L
+                val rowQuota = obj.amount("quota") ?: 0.0
+                val rowCalls = obj["count"]?.jsonPrimitive?.intOrNull ?: 0
+                val rowTokens = obj["token_used"]?.jsonPrimitive?.intOrNull?.toLong() ?: 0L
+                quota += rowQuota
+                calls += rowCalls
+                tokens += rowTokens
+                val timestamp = obj["created_at"]?.jsonPrimitive?.longOrNull ?: 0L
+                if (timestamp > 0L) {
+                    val seconds = if (timestamp > 10_000_000_000L) timestamp / 1000 else timestamp
+                    val date = LocalDate.ofInstant(Instant.ofEpochSecond(seconds), zone)
+                    val previous = daily[date] ?: Triple(0.0, 0, 0L)
+                    daily[date] = Triple(
+                        previous.first + rowQuota,
+                        previous.second + rowCalls,
+                        previous.third + rowTokens,
+                    )
+                }
             }
-            QuotaPeriod(quota, calls, tokens)
+            val dailyPoints = daily.entries
+                .sortedBy { it.key }
+                .map { (date, value) -> QuotaDailyPoint(date, value.first, value.second, value.third) }
+            QuotaPeriod(quota, calls, tokens, dailyPoints)
         }
 
     private fun getJson(url: String, config: QuotaSiteConfig?): JsonObject {
@@ -176,8 +198,16 @@ data class QuotaWallet(
     val requestCount: Int,
 )
 
+data class QuotaDailyPoint(
+    val date: LocalDate,
+    val spendRaw: Double,
+    val calls: Int,
+    val tokens: Long,
+)
+
 data class QuotaPeriod(
     val spendRaw: Double,
     val calls: Int,
     val tokens: Long,
+    val daily: List<QuotaDailyPoint> = emptyList(),
 )
