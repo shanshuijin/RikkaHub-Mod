@@ -26,8 +26,8 @@ android {
         applicationId = "me.rerere.rikkahub"
         minSdk = 26
         targetSdk = 37
-        versionCode = 198
-        versionName = "3.3.1"
+        versionCode = 200
+        versionName = "3.3.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -75,10 +75,7 @@ android {
 
     buildTypes {
         release {
-            // 个人 mod 包：-PmodBuild 时加 .mod 后缀，和官方包并存；默认不改包名
             if (providers.gradleProperty("modBuild").isPresent) {
-                // 和上一版 debug mod 同包名/同签名，可直接覆盖安装并保留数据；
-                // 但这是 release 构建，BuildConfig.DEBUG=false，不会显示开发模式角标
                 applicationIdSuffix = ".debug"
             }
             signingConfig = signingConfigs.getByName("release")
@@ -122,7 +119,7 @@ android {
     androidResources {
         generateLocaleConfig = true
         // 只保留 app 自己翻译过的语言，依赖库（AndroidX、GMS 等）带的其他语言资源不打包
-        localeFilters += listOf("en", "ar", "de", "ja", "ko", "ko-rKR", "ru", "zh", "zh-rTW")
+        localeFilters += listOf("en", "ar", "de", "ja", "ko", "ko-rKR", "ru", "th", "zh", "zh-rTW")
     }
     packaging {
         jniLibs {

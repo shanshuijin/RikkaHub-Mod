@@ -280,7 +280,7 @@ private fun ChatListNormal(
     var showExportSheet by remember { mutableStateOf(false) }
 
     // 自动跟随键盘滚动
-    ImeLazyListAutoScroller(lazyListState = state)
+    ImeLazyListAutoScroller(lazyListState = state, canScroll = scrollAnchor::allowsImeScroll)
 
     // 发送后用户消息置顶，最后一条消息把下面不够一屏的部分用空白补上
     val lastNodeMinHeight = scrollAnchor.rememberLastNodeMinHeight(
@@ -304,8 +304,6 @@ private fun ChatListNormal(
             .flatMap { it.models }
             .associateBy { it.id }
     }
-    // 消息里的模型快照只有中转站返回的模型名；这里预计算“模型 -> 提供商自定义名”，
-    // 每条消息渲染时不再扫提供商列表
     val providerNameByModelId = remember(settings.providers) {
         buildMap {
             settings.providers.forEach { provider ->
@@ -373,6 +371,7 @@ private fun ChatListNormal(
                 ) {
                     ListSelectableItem(
                         key = node.id,
+                        modifier = if (node.id == scrollAnchor.nodeId) Modifier.chatAnchorMessage(scrollAnchor) else Modifier,
                         onSelectChange = {
                             if (!selectedItems.contains(node.id)) {
                                 selectedItems.add(node.id)
