@@ -14,7 +14,6 @@ import me.rerere.rikkahub.data.ai.quota.NewApiQuotaClient
 import me.rerere.rikkahub.data.ai.quota.QuotaPeriod
 import me.rerere.rikkahub.data.ai.quota.QuotaServerStatus
 import me.rerere.rikkahub.data.ai.quota.QuotaWallet
-import me.rerere.rikkahub.data.ai.quota.UnsupportedQuotaSiteException
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.repository.QuotaLoginCredential
 import me.rerere.rikkahub.data.repository.QuotaSiteConfig
@@ -232,17 +231,11 @@ class QuotaVM(
                             statusCache[origin] ?: client.fetchStatus(origin).also {
                                 statusCache[origin] = it
                             }
-                        } catch (_: UnsupportedQuotaSiteException) {
-                            // 硅基流动、火山引擎、百度千帆这类不是 New API 的站直接跳过
+                        } catch (_: Exception) {
+                            // 只有能返回 New API /api/status 的站才进额度页。
+                            // 官方 API（Gemini、DeepSeek、火山、智谱等）和非 New API 面板
+                            // 可能 404、401、连接超时或返回别的 JSON，一律跳过，不显示成登录失败。
                             return@async null
-                        } catch (error: Exception) {
-                            return@async QuotaSiteItem(
-                                origin = origin,
-                                host = hostOf(origin),
-                                providerNames = names.distinct(),
-                                configured = false,
-                                error = "无法连接站点: " + (error.message ?: "timeout"),
-                            )
                         }
                         var config = workingConfigs[origin]
                         val siteUser = config?.username?.takeIf { it.isNotBlank() }
