@@ -14,6 +14,7 @@ import me.rerere.rikkahub.data.ai.quota.NewApiQuotaClient
 import me.rerere.rikkahub.data.ai.quota.QuotaPeriod
 import me.rerere.rikkahub.data.ai.quota.QuotaServerStatus
 import me.rerere.rikkahub.data.ai.quota.QuotaWallet
+import me.rerere.rikkahub.data.ai.quota.UnsupportedQuotaSiteException
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.repository.QuotaLoginCredential
 import me.rerere.rikkahub.data.repository.QuotaSiteConfig
@@ -227,10 +228,35 @@ class QuotaVM(
             val items = coroutineScope {
                 groups.map { (origin, names) ->
                     async {
+                        val status = try {
+                            statusCache[origin] ?: client.fetchStatus(origin).also {
+                                statusCache[origin] = it
+                            }
+                        } catch (_: UnsupportedQuotaSiteException) {
+                            // 硅基流动、火山引擎、百度千帆这类不是 New API 的站直接跳过
+                            return@async null
+                        } catch (error: Exception) {
+                            return@async QuotaSiteItem(
+                                origin = origin,
+                                host = hostOf(origin),
+                                providerNames = names.distinct(),
+                                configured = false,
+                                error = "无法连接站点: " + (error.message ?: "timeout"),
+                            )
+                        }
                         var config = workingConfigs[origin]
                         val siteUser = config?.username?.takeIf { it.isNotBlank() }
                         val sitePass = config?.password?.takeIf { it.isNotBlank() }
                         if (config == null || config.accessToken.isBlank() || config.isExpired()) {
+                            if (!status.passwordLoginEnabled) {
+                                return@async QuotaSiteItem(
+                                    origin = origin,
+                                    host = hostOf(origin),
+                                    providerNames = names.distinct(),
+                                    configured = false,
+                                    error = "站点未开启密码登录，请用系统访问令牌配置",
+                                )
+                            }
                             val loginUser = siteUser ?: credential?.username
                             val loginPass = sitePass ?: credential?.password
                             if (loginUser == null || loginPass == null) {
@@ -274,9 +300,6 @@ class QuotaVM(
                         )
 
                         runCatching {
-                            val status = statusCache[origin] ?: client.fetchStatus(origin).also {
-                                statusCache[origin] = it
-                            }
                             val wallet = walletCache[origin] ?: client.fetchWallet(activeConfig).also {
                                 walletCache[origin] = it
                             }
@@ -315,7 +338,7 @@ class QuotaVM(
                             )
                         }
                     }
-                }.awaitAll()
+                }.awaitAll().filterNotNull()
             }
 
             configs = workingConfigs

@@ -33,7 +33,9 @@ import java.util.concurrent.TimeUnit
  */
 class NewApiQuotaClient(client: OkHttpClient) {
     private val client = client.newBuilder()
-        .callTimeout(15, TimeUnit.SECONDS)
+        // 部分中转站的 /api/status 有几十 KB，线路慢时 15s 会误报 timeout；
+        // 45s 只影响额度接口，不占用聊天请求
+        .callTimeout(45, TimeUnit.SECONDS)
         .build()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -81,11 +83,18 @@ class NewApiQuotaClient(client: OkHttpClient) {
         }
 
     suspend fun fetchStatus(origin: String): QuotaServerStatus = withContext(Dispatchers.IO) {
-        val root = getJson(origin + "/api/status", null)
+        val root = try {
+            getJson(origin + "/api/status", null)
+        } catch (error: IOException) {
+            if (error.message?.contains("HTTP 404") == true) {
+                throw UnsupportedQuotaSiteException("不是 New API 站点")
+            }
+            throw error
+        }
         val data = (root["data"] as? JsonObject) ?: root
         val quotaPerUnit = data["quota_per_unit"]?.jsonPrimitive?.doubleOrNull
             ?: data["quotaPerUnit"]?.jsonPrimitive?.doubleOrNull
-            ?: 500_000.0
+            ?: throw UnsupportedQuotaSiteException("不是 New API 站点：缺少 quota_per_unit")
         val exchangeRate = data["usd_exchange_rate"]?.jsonPrimitive?.doubleOrNull
             ?: data["usdExchangeRate"]?.jsonPrimitive?.doubleOrNull
             ?: 1.0
@@ -94,7 +103,19 @@ class NewApiQuotaClient(client: OkHttpClient) {
         val displayInCurrency = data["display_in_currency"]?.jsonPrimitive?.booleanOrNull
         val type = explicitType?.uppercase()
             ?: if (displayInCurrency == false) "TOKENS" else "USD"
-        QuotaServerStatus(quotaPerUnit, exchangeRate, type)
+        val passwordLoginEnabled = data["password_login_enabled"]?.jsonPrimitive?.booleanOrNull ?: true
+        val customCurrencySymbol = data["custom_currency_symbol"]?.jsonPrimitive?.content
+            ?.takeIf { it.isNotBlank() }
+        val customCurrencyExchangeRate =
+            data["custom_currency_exchange_rate"]?.jsonPrimitive?.doubleOrNull ?: 1.0
+        QuotaServerStatus(
+            quotaPerUnit = quotaPerUnit,
+            exchangeRate = exchangeRate,
+            displayType = type,
+            passwordLoginEnabled = passwordLoginEnabled,
+            customCurrencySymbol = customCurrencySymbol,
+            customCurrencyExchangeRate = customCurrencyExchangeRate,
+        )
     }
 
     suspend fun fetchWallet(config: QuotaSiteConfig): QuotaWallet = withContext(Dispatchers.IO) {
@@ -180,10 +201,15 @@ data class QuotaLoginResult(
     val expiresAt: Long,
 )
 
+class UnsupportedQuotaSiteException(message: String) : IOException(message)
+
 data class QuotaServerStatus(
     val quotaPerUnit: Double,
     val exchangeRate: Double,
     val displayType: String,
+    val passwordLoginEnabled: Boolean = true,
+    val customCurrencySymbol: String? = null,
+    val customCurrencyExchangeRate: Double = 1.0,
 ) {
     fun toDisplay(raw: Double): Double = when (displayType) {
         "CNY" -> raw / quotaPerUnit.coerceAtLeast(1.0) * exchangeRate
