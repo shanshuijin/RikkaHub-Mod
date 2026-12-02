@@ -75,6 +75,32 @@ data class QuotaUiState(
     val loginUsername: String? = null,
 )
 
+private val OFFICIAL_PROVIDER_HOSTS = listOf(
+    "generativelanguage.googleapis.com",
+    "aihubmix.com",
+    "api.apimart.ai",
+    "api.deepseek.com",
+    "ark.cn-beijing.volces.com",
+    "open.bigmodel.cn",
+    "api.302.ai",
+    "api.x.ai",
+    "sui-xiang.com",
+    "api.siliconflow.cn",
+    "api.openai.com",
+    "api.anthropic.com",
+    "api.moonshot.cn",
+    "openrouter.ai",
+    "dashscope.aliyuncs.com",
+    "api.minimax.chat",
+    "api.groq.com",
+    "api.mistral.ai",
+    "api.together.xyz",
+    "api.fireworks.ai",
+    "api.perplexity.ai",
+    "api.cohere.com",
+    "api.deepinfra.com",
+)
+
 class QuotaVM(
     private val settingsStore: SettingsStore,
     private val configStore: QuotaSiteConfigStore,
@@ -214,6 +240,10 @@ class QuotaVM(
                     originOf(provider.baseUrl)?.let { origin -> origin to provider.name }
                 }
                 .groupBy({ it.first }, { it.second })
+                // 官方 API（Gemini、DeepSeek、火山、智谱等）不是 New API，
+                // 不应混进中转站额度页；只过滤这些已知官方域名，
+                // 初雪/芋头饭/一枝春这类自定义中转站仍然保留并显示错误原因。
+                .filterKeys { !isKnownOfficialProviderHost(hostOf(it)) }
 
             val range = _ui.value.range
             val today = LocalDate.now()
@@ -233,8 +263,13 @@ class QuotaVM(
                                 statusCache[origin] = it
                             }
                         } catch (_: UnsupportedQuotaSiteException) {
-                            // 硅基流动、火山引擎、百度千帆这类不是 New API 的站直接跳过
-                            return@async null
+                            return@async QuotaSiteItem(
+                                origin = origin,
+                                host = hostOf(origin),
+                                providerNames = names.distinct(),
+                                configured = false,
+                                error = "不是 New API 站点，无法查询额度",
+                            )
                         } catch (error: Exception) {
                             return@async QuotaSiteItem(
                                 origin = origin,
@@ -408,6 +443,11 @@ class QuotaVM(
 
     private fun hostOf(origin: String): String =
         runCatching { URI(origin).host ?: origin }.getOrDefault(origin)
+
+    private fun isKnownOfficialProviderHost(host: String): Boolean =
+        OFFICIAL_PROVIDER_HOSTS.any { official ->
+            host == official || host.endsWith("." + official)
+        }
 
     private fun QuotaSiteConfig.isExpired(): Boolean {
         if (expiresAt <= 0) return false
