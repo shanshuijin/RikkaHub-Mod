@@ -62,9 +62,6 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.serialization.json.jsonArray
@@ -605,10 +602,10 @@ private fun ChatMessageBubble(
     }
     val displaySetting = LocalSettings.current.displaySetting
     val backdrop = LocalLayerBackdrop.current
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val glassEnabled = displaySetting.enableLiquidGlassBubble &&
-        backdrop != null &&
-        lifecycleState == Lifecycle.State.RESUMED
+    // 只由“开关 + 背景层是否存在”决定。不要再挂 lifecycle：
+    // 权限弹窗、转场、浮层会把 RESUMED 临时打掉，已经在屏幕上的回复
+    // 会瞬间掉回普通气泡；抽屉打开时 ChatPage 会把 backdrop 置空，已经能挡住重绘。
+    val glassEnabled = displaySetting.enableLiquidGlassBubble && backdrop != null
     val contentColor = contentColorFor(color)
     Box(
         modifier = modifier
