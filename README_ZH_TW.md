@@ -1,3 +1,8 @@
+> **這是 RikkaHub 3.3.3 的個人修改版，不是上游官方專案。**
+> 相比上游增加了**液態玻璃氣泡**與**中轉站用量頁**。
+> 完整差異、建置說明與已知問題見 [MODIFICATIONS.md](MODIFICATIONS.md)。
+> 上游：https://github.com/rikkahub/rikkahub · 授權：AGPL-3.0
+
 <div align="center">
   <img src="docs/icon.png" alt="App 圖標" width="100" />
   <h1>RikkaHub</h1>

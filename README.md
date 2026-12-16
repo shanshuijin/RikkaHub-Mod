@@ -1,3 +1,8 @@
+> **This is a personal mod of RikkaHub 3.3.3 — not the upstream project.**
+> It adds **liquid glass chat bubbles** and a **New API relay usage page**.
+> See [MODIFICATIONS.md](MODIFICATIONS.md) for the full diff, build notes and known issues.
+> Upstream: https://github.com/rikkahub/rikkahub · License: AGPL-3.0
+
 <div align="center">
   <img src="docs/icon.png" alt="App Icon" width="100" />
   <h1>RikkaHub</h1>
