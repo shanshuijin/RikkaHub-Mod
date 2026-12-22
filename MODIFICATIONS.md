@@ -1,19 +1,19 @@
 # 本仓库与上游 RikkaHub 的差异
 
-本仓库是 [RikkaHub](https://github.com/rikkahub/rikkahub) **3.3.3** 的个人修改版（mod），
+本仓库是 [RikkaHub](https://github.com/rikkahub/rikkahub) **3.4.1** 的个人修改版（mod），
 在上游源码基础上增加了两类功能：
 
 1. **液态玻璃气泡**：聊天回复气泡可以使用真实的背景折射玻璃效果
 2. **中转站用量**：新增 New API 中转站额度页，按站点显示余额、花费、调用次数
 
-除上述功能外，其余代码、资源和行为都来自上游 3.3.3。
+除上述功能外，其余代码、资源和行为都来自上游 3.4.1。
 
 - 上游项目：https://github.com/rikkahub/rikkahub
-- 上游版本：`3.3.3`（commit `c3702e28f2abbead10f7314d2a4fe41c166d9f2c`）
+- 上游版本：`3.4.1`（commit `52656fa1ff48e21381214b8e43e760e5a53d446d`）
 - 许可证：**AGPL-3.0**，与上游一致，见 [LICENSE](LICENSE)
 
 > 本仓库的历史经过压平：`baseline: RikkaHub master 3.3.1` 一个提交承载上游快照，
-> 之后是本修改版的提交。没有保留上游的逐条提交记录。
+> 之后是 3.3.3、3.4.1 两次上游更新和本修改版的提交。没有保留上游的逐条提交记录。
 
 ---
 
@@ -135,9 +135,9 @@
 
 - `terminal/src/main/jniLibs/arm64-v8a/libtermux.so`
 - `workspace/src/main/jniLibs/arm64-v8a/*.so`
-- `web/src/main/resources/static/`（web-ui 构建产物）
+- `web/src/main/resources/static/`（web-ui 构建产物，3.4.1 由 `web-ui/` 源码用 pnpm 重新构建）
 
-因此可以用跳过原生与前端构建的参数直接出包：
+因此可以用跳过原生与前端构建的参数直接出包（更新 web-ui 时需去掉 `-PskipWebUi=true`，先 `cd web-ui && pnpm install && pnpm run build`）：
 
 ```bash
 ./gradlew :app:assembleGithubRelease \
